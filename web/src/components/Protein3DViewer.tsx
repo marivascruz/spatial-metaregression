@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { RotateCcw, Play, Pause, ZoomIn, ZoomOut, Layers } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { RotateCcw, Play, Pause, ZoomIn, ZoomOut, Layers, Crosshair, Tag } from 'lucide-react'
 
 export interface Pocket3D {
   rank: number
@@ -22,6 +22,9 @@ export interface Variant3D {
   magnitude: number // log-odds or |Z|
   label: string     // e.g. "6:0" or "+1.16 SD (Z=+2.6)"
   in_top_pocket: boolean
+  y?: number
+  c?: number
+  beta?: number
 }
 
 export interface Structure3DData {
@@ -46,6 +49,9 @@ export interface Structure3DData {
   binding_sites: { start: number; end: number; label: string }[]
   domains: { type: string; start: number; end: number; label: string }[]
   variants: Variant3D[]
+  metrics?: {
+    has_opposing_pockets?: boolean
+  }
 }
 
 interface Protein3DViewerProps {
@@ -54,28 +60,60 @@ interface Protein3DViewerProps {
   isQuantitative?: boolean
 }
 
+function drawStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number,
+  fill: string,
+  stroke: string
+) {
+  ctx.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outerR : innerR
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5
+    const x = cx + Math.cos(ang) * r
+    const y = cy + Math.sin(ang) * r
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.closePath()
+  ctx.fillStyle = fill
+  ctx.fill()
+  ctx.strokeStyle = stroke
+  ctx.lineWidth = 1.1
+  ctx.stroke()
+}
+
 export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
   data,
   loading = false,
   isQuantitative = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [rot, setRot] = useState({ yaw: 0.55, pitch: 0.32 })
+  const [rot, setRot] = useState({ yaw: 0.45, pitch: 0.24 })
   const [zoom, setZoom] = useState(1.0)
   const [autoSpin, setAutoSpin] = useState(true)
+  const [pocketFocus, setPocketFocus] = useState(true)
+  const [showLabels, setShowLabels] = useState(true)
   const [showAllPockets, setShowAllPockets] = useState(false)
   const [hoveredVar, setHoveredVar] = useState<{ v: Variant3D; x: number; y: number } | null>(null)
   const dragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 })
   const projVarsRef = useRef<{ v: Variant3D; sx: number; sy: number; r: number }[]>([])
 
-  // Reset camera on protein change
+  // Reset camera & smart default focus (zoom to pocket on large proteins; show opposing domains on FGFR3)
   useEffect(() => {
-    setRot({ yaw: 0.55, pitch: 0.32 })
+    setRot({ yaw: 0.45, pitch: 0.24 })
     setZoom(1.0)
     setHoveredVar(null)
+    if (data) {
+      const isOpp = Boolean(data.metrics?.has_opposing_pockets && data.gene_name === 'FGFR3')
+      setPocketFocus(!isOpp && data.L > 380)
+    }
   }, [data?.gene_name, data?.trait])
 
-  // Smooth orbital auto-spin
+  // Gentle orbital spin (slower so labels stay super readable)
   useEffect(() => {
     if (!autoSpin || !data) return
     let raf = 0
@@ -84,7 +122,7 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       if (!dragRef.current.active) {
-        setRot((r) => ({ ...r, yaw: r.yaw + dt * 0.34 }))
+        setRot((r) => ({ ...r, yaw: r.yaw + dt * 0.20 }))
       }
       raf = requestAnimationFrame(tick)
     }
@@ -92,132 +130,209 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
     return () => cancelAnimationFrame(raf)
   }, [autoSpin, data])
 
+  // Precompute smoothed backbone & pocket-centered frame
+  const geom = useMemo(() => {
+    if (!data) return null
+    const n = data.coords.length
+    const sm: [number, number, number][] = data.coords.map((c) => [c[0], c[1], c[2]])
+    for (let i = 1; i < n - 1; i++) {
+      if (data.res_seq[i] - data.res_seq[i - 1] <= 3 && data.res_seq[i + 1] - data.res_seq[i] <= 3) {
+        sm[i] = [
+          0.22 * data.coords[i - 1][0] + 0.56 * data.coords[i][0] + 0.22 * data.coords[i + 1][0],
+          0.22 * data.coords[i - 1][1] + 0.56 * data.coords[i][1] + 0.22 * data.coords[i + 1][1],
+          0.22 * data.coords[i - 1][2] + 0.56 * data.coords[i][2] + 0.22 * data.coords[i + 1][2],
+        ]
+      }
+    }
+    const topPocket = data.pockets.find((p) => p.is_top) || data.pockets[0] || null
+    const topLiningSet = new Set<number>(topPocket ? topPocket.lining_res_seq : [])
+    const activeSet = new Set<number>()
+    for (const s of [...data.active_sites, ...data.binding_sites]) {
+      for (let p = s.start; p <= s.end; p++) activeSet.add(p)
+    }
+    const pCenter: [number, number, number] = topPocket ? topPocket.center : [0, 0, 0]
+
+    // Pick top 3 unique pocket alleles for crisp on-canvas labels
+    const inPockVars = data.variants.filter((v) => v.in_top_pocket)
+    const labelVars: Variant3D[] = []
+    const seen = new Set<string>()
+    const sorted = [...inPockVars].sort((a, b) => {
+      const aScore = (a.am >= 0.45 ? 10 : 0) + a.magnitude
+      const bScore = (b.am >= 0.45 ? 10 : 0) + b.magnitude
+      return bScore - aScore
+    })
+    for (const v of sorted) {
+      if (!seen.has(v.aa_change)) {
+        labelVars.push(v)
+        seen.add(v.aa_change)
+      }
+      if (labelVars.length >= 3) break
+    }
+    const labelSet = new Set(labelVars)
+    return { sm, topPocket, topLiningSet, activeSet, pCenter, labelSet }
+  }, [data])
+
   // Render HiDPI Z-sorted 3D projection
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !data) return
+    if (!canvas || !data || !geom) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const cssW = canvas.clientWidth || 640
-    const cssH = canvas.clientHeight || 420
+    const cssH = canvas.clientHeight || 440
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr)
       canvas.height = Math.round(cssH * dpr)
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-    // Background radial glow
-    const bgGrad = ctx.createRadialGradient(cssW * 0.5, cssH * 0.48, 20, cssW * 0.5, cssH * 0.5, cssW * 0.65)
-    bgGrad.addColorStop(0, '#0f1a2e')
-    bgGrad.addColorStop(1, '#050811')
+    // Clean deep-slate studio backdrop with subtle focal halo
+    const bgGrad = ctx.createRadialGradient(cssW * 0.5, cssH * 0.46, 25, cssW * 0.5, cssH * 0.5, cssW * 0.65)
+    bgGrad.addColorStop(0, '#13223a')
+    bgGrad.addColorStop(0.6, '#0b1324')
+    bgGrad.addColorStop(1, '#060a14')
     ctx.fillStyle = bgGrad
     ctx.fillRect(0, 0, cssW, cssH)
 
-    // Compute bounding radius of folded coordinates
-    let maxR = 12
-    for (let i = 0; i < data.coords.length; i++) {
-      if (data.plddt[i] < 45) continue
-      const [x, y, z] = data.coords[i]
-      const r = Math.hypot(x, y, z)
-      if (r > maxR) maxR = r
+    const { sm, topPocket, topLiningSet, activeSet, pCenter, labelSet } = geom
+    const n = sm.length
+
+    // Center & zoom radius: pocket domain (30 Å) vs full folded protein
+    const centerPt: [number, number, number] = pocketFocus && topPocket ? pCenter : [0, 0, 0]
+    const zoomRadius = 31.0
+
+    const inView = new Uint8Array(n)
+    let maxR = 14
+    for (let i = 0; i < n; i++) {
+      const pld = data.plddt[i]
+      if (pld < 52) continue // hide messy disordered loops!
+      const dx = sm[i][0] - centerPt[0]
+      const dy = sm[i][1] - centerPt[1]
+      const dz = sm[i][2] - centerPt[2]
+      const d = Math.hypot(dx, dy, dz)
+      if (!pocketFocus || d <= zoomRadius) {
+        inView[i] = 1
+        if (d > maxR) maxR = d
+      }
     }
+    // Fallback if pocket is sparse
+    if (maxR <= 14.1) {
+      for (let i = 0; i < n; i++) {
+        if (data.plddt[i] < 45) continue
+        inView[i] = 1
+        const d = Math.hypot(sm[i][0] - centerPt[0], sm[i][1] - centerPt[1], sm[i][2] - centerPt[2])
+        if (d > maxR) maxR = d
+      }
+    }
+    if (pocketFocus) maxR = Math.min(maxR, zoomRadius)
 
     const cy = Math.cos(rot.yaw)
     const sy = Math.sin(rot.yaw)
     const cp = Math.cos(rot.pitch)
     const sp = Math.sin(rot.pitch)
-    const fov = 3.2 * maxR
-    const scale = (Math.min(cssW, cssH) * 0.42 * zoom) / maxR
+    const fov = 3.8 * maxR
+    const scale = (Math.min(cssW, cssH) * 0.40 * zoom) / maxR
 
     const project = (pt: [number, number, number]) => {
-      const x1 = pt[0] * cy - pt[2] * sy
-      const z1 = pt[0] * sy + pt[2] * cy
-      const y2 = pt[1] * cp - z1 * sp
-      const z2 = pt[1] * sp + z1 * cp
+      const px = pt[0] - centerPt[0]
+      const py = pt[1] - centerPt[1]
+      const pz = pt[2] - centerPt[2]
+      const x1 = px * cy - pz * sy
+      const z1 = px * sy + pz * cy
+      const y2 = py * cp - z1 * sp
+      const z2 = py * sp + z1 * cp
       const persp = fov / (fov - z2 + 0.001)
       return {
         sx: cssW * 0.5 + x1 * scale * persp,
-        sy: cssH * 0.5 - y2 * scale * persp,
+        sy: cssH * 0.48 - y2 * scale * persp,
         z: z2,
         persp,
       }
     }
 
-    // Build set of top-pocket lining residues
-    const topPocket = data.pockets.find((p) => p.is_top) || data.pockets[0]
-    const topLiningSet = new Set<number>(topPocket ? topPocket.lining_res_seq : [])
-    const activeSet = new Set<number>()
-    for (const s of [...data.active_sites, ...data.binding_sites]) {
-      for (let p = s.start; p <= s.end; p++) activeSet.add(p)
-    }
-
-    // Project backbone points
-    const n = data.coords.length
     const proj = new Array(n)
     for (let i = 0; i < n; i++) {
-      proj[i] = project(data.coords[i])
+      if (inView[i]) proj[i] = project(sm[i])
     }
 
-    // Collect drawable primitives for Z-painter's algorithm
     type DrawItem = { z: number; draw: () => void }
     const items: DrawItem[] = []
 
-    // 1. Backbone segments
+    // 1. Two-pass smooth cartoon-style backbone segments (clean folded helices/sheets only)
     for (let i = 0; i < n - 1; i++) {
+      if (!inView[i] || !inView[i + 1]) continue
+      if (data.res_seq[i + 1] - data.res_seq[i] > 4) continue
+      const jump = Math.hypot(
+        sm[i + 1][0] - sm[i][0],
+        sm[i + 1][1] - sm[i][1],
+        sm[i + 1][2] - sm[i][2]
+      )
+      if (jump > 12) continue
+
       const p0 = proj[i]
       const p1 = proj[i + 1]
-      const res0 = data.res_seq[i]
-      const pld0 = data.plddt[i]
-      if (pld0 < 45 && data.plddt[i + 1] < 45) continue
-      const inTop = topLiningSet.has(res0)
-      const isAct = activeSet.has(res0)
+      const inTop = topLiningSet.has(data.res_seq[i]) || topLiningSet.has(data.res_seq[i + 1])
       const zMid = 0.5 * (p0.z + p1.z)
-      const depthAlpha = Math.max(0.18, Math.min(0.95, 0.55 + (zMid / (2.2 * maxR))))
+      const depth = Math.max(0.15, Math.min(1.0, 0.55 + zMid / (2.2 * maxR)))
 
       items.push({
         z: zMid,
         draw: () => {
-          ctx.beginPath()
-          ctx.moveTo(p0.sx, p0.sy)
-          ctx.lineTo(p1.sx, p1.sy)
-          if (inTop) {
-            ctx.strokeStyle = `rgba(45, 212, 191, ${Math.min(1, depthAlpha + 0.15)})`
-            ctx.lineWidth = 3.2 * p0.persp
-          } else if (isAct) {
-            ctx.strokeStyle = `rgba(250, 204, 21, ${Math.min(1, depthAlpha + 0.1)})`
-            ctx.lineWidth = 2.8 * p0.persp
-          } else if (pld0 >= 70) {
-            ctx.strokeStyle = `rgba(100, 148, 214, ${depthAlpha * 0.65})`
-            ctx.lineWidth = 1.8 * p0.persp
-          } else {
-            ctx.strokeStyle = `rgba(100, 116, 139, ${depthAlpha * 0.25})`
-            ctx.lineWidth = 1.1 * p0.persp
-          }
           ctx.lineCap = 'round'
-          ctx.stroke()
+          if (inTop) {
+            // Outer casing + glowing emerald-teal pocket ribbon
+            ctx.beginPath()
+            ctx.moveTo(p0.sx, p0.sy)
+            ctx.lineTo(p1.sx, p1.sy)
+            ctx.strokeStyle = `rgba(13, 74, 72, ${depth * 0.85})`
+            ctx.lineWidth = 6.2 * p0.persp
+            ctx.stroke()
+
+            ctx.beginPath()
+            ctx.moveTo(p0.sx, p0.sy)
+            ctx.lineTo(p1.sx, p1.sy)
+            ctx.strokeStyle = `rgba(45, 212, 191, ${Math.min(1, depth + 0.12)})`
+            ctx.lineWidth = 3.4 * p0.persp
+            ctx.stroke()
+          } else {
+            // Clean depth-cued steel-blue ribbon
+            ctx.beginPath()
+            ctx.moveTo(p0.sx, p0.sy)
+            ctx.lineTo(p1.sx, p1.sy)
+            ctx.strokeStyle = `rgba(30, 50, 82, ${depth * 0.55})`
+            ctx.lineWidth = 4.2 * p0.persp
+            ctx.stroke()
+
+            ctx.beginPath()
+            ctx.moveTo(p0.sx, p0.sy)
+            ctx.lineTo(p1.sx, p1.sy)
+            ctx.strokeStyle = `rgba(148, 184, 232, ${depth * 0.58})`
+            ctx.lineWidth = 2.0 * p0.persp
+            ctx.stroke()
+          }
         },
       })
     }
 
-    // 2. Translucent geometric pocket clouds
-    const pocketsToShow = showAllPockets ? data.pockets : (topPocket ? [topPocket] : [])
+    // 2. Translucent geometric pocket cavity cloud
+    const pocketsToShow = showAllPockets ? data.pockets : topPocket ? [topPocket] : []
     for (const pk of pocketsToShow) {
       const pc = project(pk.center)
-      const radAng = Math.max(4.5, Math.min(13.0, Math.cbrt((3 * pk.vol_A3) / (4 * Math.PI)) * 1.15))
+      const radAng = Math.max(5.5, Math.min(13.5, Math.cbrt((3 * Math.max(220, pk.vol_A3)) / (4 * Math.PI)) * 1.18))
       const radPx = radAng * scale * pc.persp
       items.push({
-        z: pc.z - 0.5,
+        z: pc.z - 1.0,
         draw: () => {
-          const g = ctx.createRadialGradient(pc.sx - radPx * 0.2, pc.sy - radPx * 0.2, radPx * 0.08, pc.sx, pc.sy, radPx)
+          const g = ctx.createRadialGradient(pc.sx - radPx * 0.18, pc.sy - radPx * 0.18, radPx * 0.08, pc.sx, pc.sy, radPx)
           if (pk.is_top) {
-            g.addColorStop(0, 'rgba(45, 212, 191, 0.42)')
-            g.addColorStop(0.65, 'rgba(20, 184, 166, 0.18)')
+            g.addColorStop(0, 'rgba(45, 212, 191, 0.36)')
+            g.addColorStop(0.65, 'rgba(20, 184, 166, 0.16)')
             g.addColorStop(1, 'rgba(20, 184, 166, 0.0)')
           } else {
-            g.addColorStop(0, 'rgba(192, 132, 252, 0.26)')
-            g.addColorStop(0.7, 'rgba(168, 85, 247, 0.09)')
+            g.addColorStop(0, 'rgba(192, 132, 252, 0.24)')
+            g.addColorStop(0.7, 'rgba(168, 85, 247, 0.08)')
             g.addColorStop(1, 'rgba(168, 85, 247, 0.0)')
           }
           ctx.beginPath()
@@ -225,9 +340,9 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
           ctx.fillStyle = g
           ctx.fill()
           if (pk.is_top) {
-            ctx.setLineDash([4, 4])
-            ctx.strokeStyle = 'rgba(45, 212, 191, 0.55)'
-            ctx.lineWidth = 1.2
+            ctx.setLineDash([5, 4])
+            ctx.strokeStyle = 'rgba(94, 234, 212, 0.65)'
+            ctx.lineWidth = 1.4
             ctx.stroke()
             ctx.setLineDash([])
           }
@@ -235,47 +350,130 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
       })
     }
 
-    // 3. Enriched / depleted rare variant spheres
+    // 3. UniProt Active / Binding-Site Gold Stars
+    for (let i = 0; i < n; i++) {
+      if (!inView[i] || !activeSet.has(data.res_seq[i])) continue
+      const pa = proj[i]
+      items.push({
+        z: pa.z + 2.0,
+        draw: () => {
+          drawStar(ctx, pa.sx, pa.sy, 8.2 * pa.persp, 3.8 * pa.persp, '#facc15', '#78350f')
+        },
+      })
+    }
+
+    // 4. Signal-first 3D-shaded variant spheres (muted outside, glowing specular inside pocket)
     const nextProjVars: { v: Variant3D; sx: number; sy: number; r: number }[] = []
+    const labelAnchors: { v: Variant3D; sx: number; sy: number; col: string }[] = []
+    let outCount = 0
+
     for (const v of data.variants) {
+      const d = Math.hypot(v.coord[0] - centerPt[0], v.coord[1] - centerPt[1], v.coord[2] - centerPt[2])
+      if (pocketFocus && d > zoomRadius * 1.15) continue
+      const isHero = v.in_top_pocket || (Boolean(data.metrics?.has_opposing_pockets) && v.direction > 0 && v.magnitude >= 2.2)
+      if (!isHero) {
+        if (outCount >= 40) continue
+        outCount++
+      }
+
       const pv = project(v.coord)
-      const baseR = v.in_top_pocket ? 6.0 : 4.0
-      const rPx = Math.min(11.5, baseR + Math.min(4.0, v.magnitude * 0.55)) * pv.persp
-      nextProjVars.push({ v, sx: pv.sx, sy: pv.sy, r: rPx })
+      const rPx = isHero
+        ? Math.min(11.5, 6.2 + Math.min(4.0, v.magnitude * 0.55)) * pv.persp
+        : 3.4 * pv.persp
+      nextProjVars.push({ v, sx: pv.sx, sy: pv.sy, r: Math.max(6, rPx) })
+
+      const isPos = v.direction >= 0
+      const coreCol = isQuantitative
+        ? isPos ? '#10b981' : '#f43f5e'
+        : isPos ? '#f43f5e' : '#38bdf8'
+      const glowCol = isQuantitative
+        ? isPos ? 'rgba(16, 185, 129, 0.42)' : 'rgba(244, 63, 94, 0.42)'
+        : isPos ? 'rgba(244, 63, 94, 0.44)' : 'rgba(56, 189, 248, 0.44)'
+
+      if (showLabels && labelSet.has(v)) {
+        labelAnchors.push({ v, sx: pv.sx, sy: pv.sy, col: coreCol })
+      }
 
       items.push({
-        z: pv.z + 1.2,
+        z: pv.z + (isHero ? 1.6 : 0.4),
         draw: () => {
-          const isPos = v.direction >= 0
-          // Risk(+) / Height-Increasing(+) = coral/amber; Protective(-) / Height-Decreasing(-) = sky/indigo
-          const coreCol = isQuantitative
-            ? (isPos ? '#34d399' : '#fb7185')
-            : (isPos ? '#fb7185' : '#38bdf8')
-          const glowCol = isQuantitative
-            ? (isPos ? 'rgba(52, 211, 153, 0.45)' : 'rgba(251, 113, 133, 0.45)')
-            : (isPos ? 'rgba(251, 113, 133, 0.48)' : 'rgba(56, 189, 248, 0.48)')
-
-          if (v.in_top_pocket) {
+          if (isHero) {
             ctx.beginPath()
-            ctx.arc(pv.sx, pv.sy, rPx * 1.7, 0, Math.PI * 2)
+            ctx.arc(pv.sx, pv.sy, rPx * 1.75, 0, Math.PI * 2)
             ctx.fillStyle = glowCol
             ctx.fill()
+
+            ctx.beginPath()
+            ctx.arc(pv.sx, pv.sy, rPx, 0, Math.PI * 2)
+            ctx.fillStyle = coreCol
+            ctx.fill()
+            ctx.strokeStyle = '#ffffff'
+            ctx.lineWidth = 1.4
+            ctx.stroke()
+
+            // Specular highlight glint for true 3D ball look
+            ctx.beginPath()
+            ctx.arc(pv.sx - rPx * 0.30, pv.sy - rPx * 0.30, Math.max(1.4, rPx * 0.26), 0, Math.PI * 2)
+            ctx.fillStyle = 'rgba(255,255,255,0.75)'
+            ctx.fill()
+          } else {
+            ctx.beginPath()
+            ctx.arc(pv.sx, pv.sy, rPx, 0, Math.PI * 2)
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.38)'
+            ctx.fill()
           }
-          ctx.beginPath()
-          ctx.arc(pv.sx, pv.sy, rPx, 0, Math.PI * 2)
-          ctx.fillStyle = coreCol
-          ctx.fill()
-          ctx.strokeStyle = v.in_top_pocket ? '#ffffff' : 'rgba(15, 23, 42, 0.85)'
-          ctx.lineWidth = v.in_top_pocket ? 1.5 : 0.9
-          ctx.stroke()
         },
       })
     }
 
     items.sort((a, b) => a.z - b.z)
     for (let i = 0; i < items.length; i++) items[i].draw()
+
+    // 5. Crisp floating labels for top 3 pocket alleles (drawn cleanly on top, anti-collided)
+    if (showLabels && labelAnchors.length > 0) {
+      const placedY: number[] = []
+      ctx.font = '700 10.5px "JetBrains Mono", ui-monospace, monospace'
+      for (const la of labelAnchors) {
+        const shortTxt = isQuantitative && la.v.beta !== undefined
+          ? `${la.v.aa_change} (${la.v.beta >= 0 ? '+' : ''}${la.v.beta.toFixed(2)} SD)`
+          : la.v.y !== undefined && la.v.c !== undefined
+            ? `${la.v.aa_change} (${la.v.y}:${la.v.c})`
+            : la.v.aa_change
+        const tw = ctx.measureText(shortTxt).width + 12
+        const th = 20
+        const onRight = la.sx >= cssW * 0.5
+        let lx = onRight ? Math.min(cssW - tw - 10, la.sx + 20) : Math.max(10, la.sx - tw - 20)
+        let ly = Math.max(18, Math.min(cssH - 70, la.sy - 10))
+        for (const py of placedY) {
+          if (Math.abs(ly - py) < 24) ly = py + (ly >= py ? 25 : -25)
+        }
+        placedY.push(ly)
+
+        // Leader line
+        ctx.beginPath()
+        ctx.moveTo(la.sx, la.sy)
+        ctx.lineTo(onRight ? lx : lx + tw, ly + th * 0.5)
+        ctx.strokeStyle = la.col
+        ctx.lineWidth = 1.15
+        ctx.stroke()
+
+        // Pill background
+        ctx.fillStyle = 'rgba(6, 10, 20, 0.90)'
+        ctx.strokeStyle = la.col
+        ctx.lineWidth = 1.1
+        ctx.beginPath()
+        ctx.roundRect(lx, ly, tw, th, 6)
+        ctx.fill()
+        ctx.stroke()
+
+        ctx.fillStyle = '#f8fafc'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(shortTxt, lx + 6, ly + th * 0.5 + 0.5)
+      }
+    }
+
     projVarsRef.current = nextProjVars
-  }, [data, rot, zoom, showAllPockets])
+  }, [data, geom, rot, zoom, pocketFocus, showLabels, showAllPockets, isQuantitative])
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -306,30 +504,53 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
 
   return (
     <div className="relative rounded-2xl border border-slate-800/90 bg-[#050811] overflow-hidden shadow-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-800/80 bg-slate-950/70">
-        <div className="flex items-center gap-2.5">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-800/80 bg-slate-950/80">
+        <div className="flex items-center gap-2">
           <span className="inline-flex h-2.5 w-2.5 rounded-full bg-teal-400 shadow-[0_0_10px_#2dd4bf]" />
-          <span className="font-mono text-sm font-semibold text-white">
-            {data ? `${data.gene_name} (${data.uniprot_id})` : 'Select a protein'}
+          <span className="font-mono text-sm font-bold text-white">
+            {data ? `${data.gene_name}` : 'Select a protein'}
           </span>
-          {data && (
-            <span className="text-xs text-slate-400 truncate max-w-[300px] hidden sm:inline">
-              {data.protein_name}
-            </span>
+          {data?.uniprot_id && (
+            <span className="font-mono text-[11px] text-slate-400">({data.uniprot_id})</span>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => setPocketFocus((s) => !s)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+              pocketFocus
+                ? 'bg-teal-500/20 text-teal-200 border-teal-400/50'
+                : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+            }`}
+            title="Zoom directly onto the 30 Å druggable pocket domain vs. full folded structure"
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+            {pocketFocus ? 'Pocket Zoom' : 'Full Fold'}
+          </button>
+          <button
+            onClick={() => setShowLabels((s) => !s)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition ${
+              showLabels
+                ? 'bg-sky-500/20 text-sky-200 border-sky-400/50'
+                : 'bg-slate-900 text-slate-400 border-slate-700 hover:border-slate-500'
+            }`}
+            title="Show or hide top pocket allele labels"
+          >
+            <Tag className="w-3 h-3" />
+            Labels
+          </button>
           <button
             onClick={() => setShowAllPockets((s) => !s)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border transition ${
               showAllPockets
                 ? 'bg-purple-500/20 text-purple-200 border-purple-500/40'
                 : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
             }`}
-            title="Toggle all detected AlphaFold v6 geometric pockets"
+            title="Toggle all detected AlphaFold v6 cavities"
           >
-            <Layers className="w-3.5 h-3.5" />
-            {showAllPockets ? 'All Pockets' : 'Top Pocket'}
+            <Layers className="w-3 h-3" />
+            {showAllPockets ? 'All' : 'Top'}
           </button>
           <button
             onClick={() => setAutoSpin((s) => !s)}
@@ -353,7 +574,7 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => { setRot({ yaw: 0.55, pitch: 0.32 }); setZoom(1.0) }}
+            onClick={() => { setRot({ yaw: 0.45, pitch: 0.24 }); setZoom(1.0) }}
             className="p-1.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500"
             title="Reset camera"
           >
@@ -362,7 +583,7 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
         </div>
       </div>
 
-      <div className="relative h-[410px] w-full select-none">
+      <div className="relative h-[440px] w-full select-none">
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#050811]/80 text-sm text-teal-300 font-mono">
             Loading AlphaFold v6 3D coordinates &amp; pocket geometry...
@@ -387,7 +608,7 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
           <div
             className="pointer-events-none absolute z-20 rounded-xl border border-teal-400/50 bg-slate-950/95 px-3 py-2 text-xs shadow-xl backdrop-blur"
             style={{
-              left: Math.min(hoveredVar.x + 14, 420),
+              left: Math.min(hoveredVar.x + 14, 380),
               top: Math.max(10, hoveredVar.y - 36),
             }}
           >
@@ -399,31 +620,34 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
                 </span>
               )}
             </div>
-            <div className="mt-0.5 text-slate-300 font-mono">{hoveredVar.v.label}</div>
+            <div className="mt-0.5 text-slate-200 font-mono">{hoveredVar.v.label}</div>
             <div className="text-slate-400">AlphaMissense: {hoveredVar.v.am.toFixed(3)}</div>
           </div>
         )}
 
-        {/* Bottom HUD legend */}
-        <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-950/85 border border-slate-800 px-3 py-1.5 backdrop-blur">
+        {/* Clear bottom visual legend */}
+        <div className="pointer-events-none absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-300">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-950/88 border border-slate-800 px-3 py-1.5 backdrop-blur">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-teal-400" /> Enriched Pocket Lining
+              <span className="h-2.5 w-2.5 rounded-full bg-teal-400" /> Pocket Cavity
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className={`h-2.5 w-2.5 rounded-full ${isQuantitative ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-              {isQuantitative ? 'Height-Increasing (+)' : 'Case-Enriched Risk (+)'}
+              <span className={`h-2.5 w-2.5 rounded-full ${isQuantitative ? 'bg-emerald-400' : 'bg-rose-500'}`} />
+              {isQuantitative ? 'Tall (+SD)' : 'Case Risk (+)'}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className={`h-2.5 w-2.5 rounded-full ${isQuantitative ? 'bg-rose-400' : 'bg-sky-400'}`} />
-              {isQuantitative ? 'Height-Decreasing (−)' : 'Control-Enriched Protective (−)'}
+              <span className={`h-2.5 w-2.5 rounded-full ${isQuantitative ? 'bg-rose-500' : 'bg-sky-400'}`} />
+              {isQuantitative ? 'Short (−SD)' : 'Protective (−)'}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> UniProt Active/Binding Site
+              <span className="text-amber-400 font-bold leading-none">★</span> Active Site
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-slate-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-400/70" /> Outside
             </span>
           </div>
-          <div className="rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-1 text-slate-400 font-mono">
-            Drag to rotate • Scroll to zoom
+          <div className="rounded-lg bg-slate-950/88 border border-slate-800 px-2.5 py-1 text-slate-400 font-mono">
+            Drag to rotate • Hover spheres
           </div>
         </div>
       </div>

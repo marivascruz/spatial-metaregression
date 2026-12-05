@@ -3,7 +3,7 @@
 **Live Interactive 3D Pocket Atlas, 3Blue1Brown Video Explainer & Manuscript:**
 👉 **[https://marivascruz.github.io/spatial-metaregression/](https://marivascruz.github.io/spatial-metaregression/)**
 
-**Nature Genetics-Style Manuscript (PDF):**
+**Research Manuscript (PDF):**
 👉 **[manuscript/spatial_metaregression_manuscript.pdf](manuscript/spatial_metaregression_manuscript.pdf)**
 
 ---
@@ -29,6 +29,6 @@ Across **51,711 permuted case–control protein–trait pairs** under full-exome
 - `src/variant_3d_mapper.py` — Fast GRCh38-to-AlphaFold v6 3D coordinate & pocket mapper
 - `src/spatial_metareg.py` — Dual-channel `sBBMR` and exact closed-form `sBGMR` engines (with conditional 3D gain, low-rank 3D GP, BMA multiplicity control, and LOVO)
 - `scripts/step1..step8_*.py` — End-to-end reproducible analysis, annotation, 3Blue1Brown video, and publication figure pipelines
-- `manuscript/` — LaTeX source, vector PDF figures (`figures/fig1..fig6.pdf`), and compiled 12-page *Nature Genetics*-style PDF
+- `manuscript/` — LaTeX source, vector PDF figures (`figures/fig1..fig6.pdf`), and compiled 12-page manuscript PDF
 - `web/` — React + TypeScript + Tailwind + KaTeX + Canvas3D interactive portal source
 - `docs/` — Deployed static GitHub Pages bundle (live at `https://marivascruz.github.io/spatial-metaregression/`)

@@ -7,7 +7,7 @@ and `manuscript_verified_stats.json`).
 Guarantees a single verified source of truth across:
   - Interactive Web Portal (marivascruz.github.io/spatial-metaregression)
   - 3Blue1Brown Explainer Video
-  - Nature Genetics-style Manuscript & Publication Figures
+  - Research Manuscript & Publication Figures
 """
 from __future__ import annotations
 

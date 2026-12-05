@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Step 8: Generate 6 Publication-Grade Nature Genetics Figures (Vector PDF + 300-DPI PNG)
+Step 8: Generate 6 Publication-Grade Vector Figures (PDF + 300-DPI PNG)
 and Copy PNGs to `web/public/figures/` for the Interactive GitHub Pages Portal.
 
 Figures:
   Fig 1: AlphaFold v6 13-Axis Pocket Atlas & Independent UniProt 200-Protein Validation
   Fig 2: Exome-Wide Calibration, Giant-Gene Invariance & Full-Exome 3D Permutation Null
-  Fig 3: Bipolar Disorder (BipEx v2) 3D Spatial Discoveries & Druggable Pocket Gallery
+  Fig 3: Bipolar Disorder (BipEx v2) 3D Spatial Discoveries & Clear Pocket-Zoom Gallery
   Fig 4: Epilepsy (Epi25) & Inflammatory Bowel Disease (IBD) 3D Spatial Rescues
   Fig 5: Standing Height Exact Closed-Form sBGMR — Rescued Pockets & Opposing Polarity
   Fig 6: Cross-Trait Small-Molecule Binder & White-Space Druggable Pocket Atlas
@@ -24,6 +24,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 from matplotlib.gridspec import GridSpec
+from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, FancyBboxPatch
 import numpy as np
 import pandas as pd
@@ -46,7 +47,7 @@ FIG_DIR = f"{BASE}/manuscript/figures"
 WEB_FIG_DIR = f"{BASE}/web/public/figures"
 STRUCT_DIR = f"{BASE}/results/annotations/structures_3d"
 
-# Nature Genetics Palette
+# Publication Palette
 NAVY    = "#0F2942"
 BLUE    = "#0284C7"
 TEAL    = "#0D9488"
@@ -70,109 +71,346 @@ def clean_ax(ax):
     ax.set_axisbelow(True)
 
 
-def render_3d_panel_light(
+def _smooth_chain(coords: np.ndarray, res_seq: np.ndarray) -> np.ndarray:
+    """Gentle 3-point backbone smoothing across contiguous residues for cartoon-like ribbon clarity."""
+    sm = coords.copy()
+    n = len(coords)
+    for i in range(1, n - 1):
+        if (res_seq[i] - res_seq[i - 1] <= 3) and (res_seq[i + 1] - res_seq[i] <= 3):
+            sm[i] = 0.22 * coords[i - 1] + 0.56 * coords[i] + 0.22 * coords[i + 1]
+    return sm
+
+
+def _pick_auto_basis(domain_pts: np.ndarray, pocket_center: np.ndarray, yaw_nudge: float = 0.0, pitch_nudge: float = 0.0):
+    """Compute an unobstructed 3D orthonormal viewing basis with the domain spread horizontally and pocket forward."""
+    if len(domain_pts) >= 5:
+        centered = domain_pts - domain_pts.mean(axis=0, keepdims=True)
+        _, _, vt = np.linalg.svd(centered, full_matrices=False)
+        u_axis = vt[0]
+        v_axis = vt[1]
+        w_axis = np.cross(u_axis, v_axis)
+        w_axis /= max(np.linalg.norm(w_axis), 1e-8)
+        # Ensure pocket faces +Z (toward viewer) relative to domain center
+        rel_p = pocket_center - domain_pts.mean(axis=0)
+        if np.dot(rel_p, w_axis) < 0:
+            w_axis = -w_axis
+            v_axis = -v_axis
+        R = np.vstack([u_axis, v_axis, w_axis])
+    else:
+        R = np.eye(3)
+
+    # Apply subtle rotation nudges if desired
+    cy, sy = math.cos(yaw_nudge), math.sin(yaw_nudge)
+    cp, sp = math.cos(pitch_nudge), math.sin(pitch_nudge)
+    Ry = np.array([[cy, 0.0, -sy], [0.0, 1.0, 0.0], [sy, 0.0, cy]])
+    Rp = np.array([[1.0, 0.0, 0.0], [0.0, cp, -sp], [0.0, sp, cp]])
+    return Rp @ Ry @ R
+
+
+def render_3d_panel_clear(
     ax,
     struct_key: str,
     title: str,
     subtitle: str,
-    yaw: float = 0.65,
-    pitch: float = 0.28,
     is_quant: bool = False,
-    zoom: float = 1.08,
     border_col: str = TEAL,
     compact: bool = False,
+    pocket_zoom_radius: float | None = 30.0,
+    show_opposing_tall: bool = False,
+    yaw_nudge: float = 0.25,
+    pitch_nudge: float = 0.15,
+    active_site_label: str = "",
+    max_var_labels: int = 2,
 ):
-    """Render crisp publication-grade 3D AlphaFold protein + pocket + alleles on a clean light card."""
+    """
+    Publication-grade, crystal-clear 3D AlphaFold pocket panel on a bright studio canvas:
+      - Hides messy disordered loops (pLDDT < 55)
+      - Zooms cleanly onto the folded pocket domain (with pocket facing camera via PCA)
+      - Smooth two-pass cartoon-style ribbon (pale slate folded core, rich emerald-teal pocket lining)
+      - Soft translucent 3D cavity surface + dashed contour
+      - Bold 3D-shaded variant spheres with specular highlights + gold UniProt active-site stars
+      - Crisp non-overlapping callout labels for key pocket alleles & catalytic sites
+    """
     p = f"{STRUCT_DIR}/{struct_key}.json"
     with open(p) as f:
         st = json.load(f)
 
-    ax.set_facecolor("#0A1020")
-    ax.set_xlim(-1.05, 1.05)
-    ax.set_ylim(-1.12, 1.18)
+    # Bright studio pearl-slate background (matches white journal figure aesthetic cleanly!)
+    ax.set_facecolor("#F8FAFC")
+    ax.set_xlim(-1.12, 1.12)
+    ax.set_ylim(-1.18, 1.24)
     ax.set_xticks([])
     ax.set_yticks([])
-    for sp in ax.spines.values():
-        sp.set_edgecolor(border_col)
-        sp.set_linewidth(1.4)
+    for sp_name, sp in ax.spines.items():
+        sp.set_edgecolor("#CBD5E1")
+        sp.set_linewidth(1.1)
+    # Crisp colored accent bar along top edge
+    ax.plot([-1.12, 1.12], [1.235, 1.235], color=border_col, lw=3.2, solid_capstyle="butt", zorder=12)
 
-    coords = np.asarray(st["coords"], dtype=np.float64)
+    coords_raw = np.asarray(st["coords"], dtype=np.float64)
     plddt = np.asarray(st["plddt"], dtype=np.float64)
     res_seq = np.asarray(st["res_seq"], dtype=np.int32)
-    fmask = plddt >= 45.0
-    if not np.any(fmask):
-        fmask = np.ones(len(coords), dtype=bool)
-    max_r = max(12.0, float(np.percentile(np.linalg.norm(coords[fmask], axis=1), 96)))
+    coords = _smooth_chain(coords_raw, res_seq)
 
-    cy, sy = math.cos(yaw), math.sin(yaw)
-    cp, sp_ = math.cos(pitch), math.sin(pitch)
-    fov = 3.2 * max_r
-    scale = (0.78 * zoom) / max_r
-
-    def proj(pts):
-        x1 = pts[:, 0] * cy - pts[:, 2] * sy
-        z1 = pts[:, 0] * sy + pts[:, 2] * cy
-        y2 = pts[:, 1] * cp - z1 * sp_
-        z2 = pts[:, 1] * sp_ + z1 * cp
-        persp = fov / (fov - z2 + 1e-3)
-        return x1 * scale * persp, y2 * scale * persp, z2, persp
-
-    sx, sy_, z2, _ = proj(coords)
     pockets = st.get("pockets", [])
     top_p = next((pk for pk in pockets if pk.get("is_top")), pockets[0] if pockets else None)
     lining_set = set(top_p["lining_res_seq"]) if top_p else set()
+    p_center = np.asarray(top_p["center"], dtype=np.float64) if top_p else np.mean(coords, axis=0)
 
-    step = 2 if len(coords) > 550 else 1
-    idx = np.arange(0, len(coords), step)
-    segs, cols, lws = [], [], []
-    for j in range(len(idx) - 1):
-        i0, i1 = idx[j], idx[j + 1]
-        if plddt[i0] < 45 and plddt[i1] < 45:
-            continue
-        segs.append([(sx[i0], sy_[i0]), (sx[i1], sy_[i1])])
-        da = max(0.22, min(0.95, 0.56 + z2[i0] / (2.2 * max_r)))
-        if int(res_seq[i0]) in lining_set:
-            cols.append((0.18, 0.83, 0.75, min(1.0, da + 0.15)))
-            lws.append(1.85)
-        elif plddt[i0] >= 70:
-            cols.append((0.42, 0.62, 0.88, da * 0.62))
-            lws.append(1.0)
+    # Filter out messy disordered tails (pLDDT < 55)
+    folded = plddt >= 55.0
+    if int(folded.sum()) < 25:
+        folded = plddt >= 40.0
+
+    # Determine local pocket domain framing
+    dists_to_p = np.linalg.norm(coords - p_center[None, :], axis=1)
+    if show_opposing_tall:
+        # Frame both the activating short hotspot AND the tall LoF domain cleanly
+        tall_vs = [v for v in st.get("variants", []) if v.get("direction", 0) > 0 and v.get("magnitude", 0) >= 2.0][:6]
+        if tall_vs:
+            tall_c = np.mean([v["coord"] for v in tall_vs], axis=0)
+            frame_center = 0.55 * p_center + 0.45 * tall_c
+            d_fc = np.linalg.norm(coords - frame_center[None, :], axis=1)
+            in_view = folded & (d_fc <= max(38.0, float(np.linalg.norm(p_center - tall_c)) * 0.95))
         else:
-            cols.append((0.40, 0.46, 0.56, da * 0.25))
-            lws.append(0.65)
-    if segs:
-        ax.add_collection(LineCollection(segs, colors=cols, linewidths=lws, zorder=2))
+            frame_center = p_center
+            in_view = folded
+        zoom_badge = "Opposing Domains"
+    elif pocket_zoom_radius is not None and len(coords) > 280:
+        in_view = folded & (dists_to_p <= pocket_zoom_radius)
+        if int(in_view.sum()) < 45:
+            in_view = folded & (dists_to_p <= pocket_zoom_radius * 1.6)
+        frame_center = p_center
+        zoom_badge = f"{int(pocket_zoom_radius)} Å zoom"
+    else:
+        in_view = folded
+        frame_center = 0.55 * p_center + 0.45 * np.mean(coords[folded], axis=0)
+        zoom_badge = "Full Fold"
 
-    # Top pocket shell
+    domain_pts = coords[in_view] if np.any(in_view) else coords
+    R = _pick_auto_basis(domain_pts, p_center, yaw_nudge=yaw_nudge, pitch_nudge=pitch_nudge)
+
+    rel_coords = (coords - frame_center[None, :]) @ R.T
+    rel_dom = rel_coords[in_view] if np.any(in_view) else rel_coords
+    max_xy = max(11.0, float(np.percentile(np.hypot(rel_dom[:, 0], rel_dom[:, 1]), 96)))
+    max_z = max(12.0, float(np.percentile(np.abs(rel_dom[:, 2]), 96)))
+    fov = 4.2 * max_z
+    scale = 0.80 / max_xy
+
+    def proj(pts_raw: np.ndarray):
+        rel = (pts_raw - frame_center[None, :]) @ R.T
+        persp = fov / (fov - rel[:, 2] + 1e-3)
+        sx = rel[:, 0] * scale * persp
+        sy = rel[:, 1] * scale * persp - 0.02
+        return sx, sy, rel[:, 2], persp
+
+    sx, sy, sz, sp_arr = proj(coords)
+
+    # 1. Cartoon-style two-pass tubular ribbon (ONLY folded in-view residues — zero spaghetti!)
+    bg_segs, bg_cols_out, bg_cols_in, bg_lw_out, bg_lw_in = [], [], [], [], []
+    pk_segs, pk_cols_out, pk_cols_in = [], [], []
+    for i in range(len(coords) - 1):
+        if not (in_view[i] and in_view[i + 1]):
+            continue
+        if res_seq[i + 1] - res_seq[i] > 4:
+            continue
+        # Skip segments with unrealistic jump after smoothing
+        if float(np.linalg.norm(coords[i + 1] - coords[i])) > 12.0:
+            continue
+        seg = [(sx[i], sy[i]), (sx[i + 1], sy[i + 1])]
+        depth_t = max(0.0, min(1.0, 0.50 + sz[i] / (2.4 * max_z)))
+        is_pk = (int(res_seq[i]) in lining_set) or (int(res_seq[i + 1]) in lining_set)
+        if is_pk:
+            pk_segs.append(seg)
+            pk_cols_out.append((0.04, 0.42, 0.39, 0.55 + 0.40 * depth_t))
+            pk_cols_in.append((0.10, 0.76, 0.69, 0.65 + 0.35 * depth_t))
+        else:
+            bg_segs.append(seg)
+            # Depth-cued clean steel-slate ribbon (brighter in front, softer in back)
+            a_seg = 0.24 + 0.52 * depth_t
+            bg_cols_out.append((0.32, 0.43, 0.58, a_seg * 0.75))
+            bg_cols_in.append((0.68, 0.77, 0.87, a_seg * 0.92))
+            bg_lw_out.append(2.4 + 1.1 * depth_t)
+            bg_lw_in.append(1.2 + 0.7 * depth_t)
+
+    if bg_segs:
+        ax.add_collection(LineCollection(bg_segs, colors=bg_cols_out, linewidths=bg_lw_out, capstyle="round", zorder=2.0))
+        ax.add_collection(LineCollection(bg_segs, colors=bg_cols_in, linewidths=bg_lw_in, capstyle="round", zorder=2.2))
+
+    # 2. Translucent 3D Pocket Cavity Cloud (multi-layered soft emerald-teal blob + crisp dashed rim)
     if top_p:
-        pc = np.asarray([top_p["center"]], dtype=np.float64)
-        px, py, pz, pp = proj(pc)
-        vol = max(180.0, float(top_p.get("vol_A3", 450.0)))
-        rad_ang = max(4.8, min(13.0, ((3.0 * vol) / (4.0 * math.pi)) ** (1.0 / 3.0) * 1.15))
-        rad_u = rad_ang * scale * pp[0]
-        for mult, fa in [(1.25, 0.12), (0.95, 0.24), (0.60, 0.32)]:
-            ax.add_patch(Circle((px[0], py[0]), rad_u * mult, facecolor="#2DD4BF", edgecolor="none", alpha=fa, zorder=3))
-        ax.add_patch(Circle((px[0], py[0]), rad_u, facecolor="none", edgecolor="#2DD4BF", lw=1.0, ls="--", alpha=0.85, zorder=3.2))
+        pc_x, pc_y, _, pc_p = proj(p_center[None, :])
+        # Also project lining residues to shape the cavity halo realistically
+        l_idx = [i for i, rs in enumerate(res_seq) if int(rs) in lining_set and in_view[i]]
+        if l_idx:
+            lx, ly = sx[l_idx], sy[l_idx]
+            rad_spread = float(np.percentile(np.hypot(lx - pc_x[0], ly - pc_y[0]), 82))
+            rad_u = max(0.18, min(0.46, rad_spread * 1.12))
+            # Soft atomic cavity puffs at subset of lining coordinates
+            for k in range(0, len(l_idx), max(1, len(l_idx) // 14)):
+                ax.add_patch(Circle((lx[k], ly[k]), rad_u * 0.46, facecolor="#14B8A6", edgecolor="none", alpha=0.09, zorder=2.5))
+        else:
+            vol = max(200.0, float(top_p.get("vol_A3", 450.0)))
+            rad_u = max(0.18, min(0.44, ((3.0 * vol) / (4.0 * math.pi)) ** (1.0 / 3.0) * 1.1 * scale * pc_p[0]))
 
-    # Variant spheres
-    vlist = st.get("variants", [])[:90]
-    if vlist:
-        v_xyz = np.asarray([v["coord"] for v in vlist], dtype=np.float64)
-        vx, vy, vz, _ = proj(v_xyz)
-        for k in np.argsort(vz):
-            v = vlist[k]
-            in_p = bool(v.get("in_top_pocket", False))
+        ax.add_patch(Circle((pc_x[0], pc_y[0]), rad_u * 1.12, facecolor="#14B8A6", edgecolor="none", alpha=0.12, zorder=2.6))
+        ax.add_patch(Circle((pc_x[0], pc_y[0]), rad_u * 0.82, facecolor="#0D9488", edgecolor="none", alpha=0.17, zorder=2.7))
+        ax.add_patch(Circle((pc_x[0], pc_y[0]), rad_u * 1.02, facecolor="none", edgecolor="#0F766E", lw=1.35, ls="--", alpha=0.85, zorder=2.9))
+
+    if pk_segs:
+        ax.add_collection(LineCollection(pk_segs, colors=pk_cols_out, linewidths=3.5, capstyle="round", zorder=3.2))
+        ax.add_collection(LineCollection(pk_segs, colors=pk_cols_in, linewidths=1.9, capstyle="round", zorder=3.4))
+
+    # 3. Curated UniProt Active / Binding-Site Gold Stars (inside view)
+    act_res_set = set()
+    for s in st.get("active_sites", []) + st.get("binding_sites", []):
+        for pos in range(int(s["start"]), int(s["end"]) + 1):
+            act_res_set.add(pos)
+    act_indices = [i for i, rs in enumerate(res_seq) if int(rs) in act_res_set and in_view[i]]
+    act_anchor_xy = None
+    if act_indices:
+        ax.scatter(sx[act_indices], sy[act_indices], s=(78 if compact else 98), marker="*",
+                   color="#F59E0B", edgecolors="#78350F", linewidths=0.85, zorder=6.8)
+        # Anchor for active-site callout (nearest to pocket center)
+        best_ai = min(act_indices, key=lambda idx: float(dists_to_p[idx]))
+        act_anchor_xy = (float(sx[best_ai]), float(sy[best_ai]))
+
+    # 4. Signal-First Clutter-Free Variant Spheres (with 3D specular glint!)
+    vlist = st.get("variants", [])
+    in_vars = []
+    out_vars = []
+    tall_opposing = []
+    for v in vlist:
+        vc = np.asarray(v["coord"], dtype=np.float64)
+        d_fc = float(np.linalg.norm(vc - frame_center))
+        if pocket_zoom_radius is not None and len(coords) > 280 and not show_opposing_tall and d_fc > pocket_zoom_radius * 1.15:
+            continue
+        if v.get("in_top_pocket"):
+            # For binary pocket×AM panels, focus hero spheres on pathogenic (AM>=0.45) or strong |Z|>=2.0
+            if (not is_quant) and v.get("am", 0.5) < 0.30 and v.get("direction", 1) < 0 and len(in_vars) >= 2:
+                out_vars.append(v)
+            else:
+                in_vars.append(v)
+        elif show_opposing_tall and v.get("direction", 0) > 0 and v.get("magnitude", 0) >= 2.0:
+            tall_opposing.append(v)
+        else:
+            out_vars.append(v)
+
+    # Background outside-pocket alleles: tiny, muted dots so contrast is effortless
+    out_keep = out_vars[:34]
+    if out_keep:
+        ox, oy, oz, _ = proj(np.asarray([v["coord"] for v in out_keep], dtype=np.float64))
+        for k in np.argsort(oz):
+            if -1.04 < ox[k] < 1.04 and -0.96 < oy[k] < 0.84:
+                ax.scatter([ox[k]], [oy[k]], s=11, color="#94A3B8", alpha=0.40,
+                           edgecolors="#64748B", linewidths=0.35, zorder=4.0)
+
+    # Hero pocket spheres (+ tall opposing spheres for FGFR3)
+    hero_vars = in_vars[:12] + tall_opposing[:6]
+    labeled_candidates = []
+    if hero_vars:
+        hx, hy, hz, _ = proj(np.asarray([v["coord"] for v in hero_vars], dtype=np.float64))
+        for k in np.argsort(hz):
+            v = hero_vars[k]
+            if not (-1.04 < hx[k] < 1.04 and -0.96 < hy[k] < 0.84):
+                continue
             pos_dir = v.get("direction", 1) >= 0
             mag = min(5.0, float(v.get("magnitude", 1.5)))
-            col = ("#34D399" if pos_dir else "#FB7185") if is_quant else ("#FB7185" if pos_dir else "#38BDF8")
-            sz = (24.0 if in_p else 9.0) + mag * (7.5 if in_p else 2.5)
-            if in_p:
-                ax.scatter([vx[k]], [vy[k]], s=sz * 2.2, color=col, alpha=0.28, edgecolors="none", zorder=4)
-            ax.scatter([vx[k]], [vy[k]], s=sz, color=col, alpha=(0.96 if in_p else 0.55),
-                       edgecolors=("#FFFFFF" if in_p else "#0F172A"), linewidths=(0.75 if in_p else 0.3), zorder=4.5)
+            if is_quant:
+                col_fill = "#10B981" if pos_dir else "#EF4444"
+                col_edge = "#065F46" if pos_dir else "#7F1D1D"
+            else:
+                col_fill = "#EF4444" if pos_dir else "#2563EB"
+                col_edge = "#7F1D1D" if pos_dir else "#1E3A8A"
+            sz_s = (46.0 if compact else 64.0) + mag * (7.0 if compact else 9.0)
+            # Soft outer halo
+            ax.scatter([hx[k]], [hy[k]], s=sz_s * 1.9, color=col_fill, alpha=0.18, edgecolors="none", zorder=5.2)
+            # Main 3D sphere
+            ax.scatter([hx[k]], [hy[k]], s=sz_s, color=col_fill, edgecolors=col_edge, linewidths=1.1, alpha=0.96, zorder=5.6)
+            # Specular highlight glint (upper-left offset) for unmistakable 3D volume
+            ax.scatter([hx[k] - 0.018], [hy[k] + 0.018], s=sz_s * 0.14, color="white", edgecolors="none", alpha=0.78, zorder=5.8)
+            labeled_candidates.append((v, float(hx[k]), float(hy[k]), col_edge))
 
-    ax.text(-0.98, 1.07, title, color="#F8FAFC", fontsize=(8.4 if compact else 9.2), fontweight="bold", va="top", ha="left", zorder=6)
-    ax.text(-0.98, 0.90, subtitle, color="#5EEAD4", fontsize=(6.7 if compact else 7.2), family="monospace", va="top", ha="left", zorder=6)
+    # 5. Clean Non-Overlapping Callout Annotations (Top 2 alleles + Optional Active Site Star)
+    # Pick unique aa_change entries with highest magnitude (prioritizing opposing pair for FGFR3)
+    chosen = []
+    seen_aa = set()
+    if show_opposing_tall:
+        # Pick #1 short-stature AND #1 tall-stature allele!
+        shorts = [c for c in labeled_candidates if c[0].get("direction", 0) < 0]
+        talls = [c for c in labeled_candidates if c[0].get("direction", 0) > 0]
+        shorts.sort(key=lambda c: float(c[0].get("magnitude", 0)), reverse=True)
+        talls.sort(key=lambda c: float(c[0].get("magnitude", 0)), reverse=True)
+        if shorts:
+            chosen.append(shorts[0])
+        if talls:
+            chosen.append(talls[0])
+    else:
+        labeled_candidates.sort(
+            key=lambda c: (float(c[0].get("am", 0.5)) >= 0.5, float(c[0].get("magnitude", 0))),
+            reverse=True,
+        )
+        for c in labeled_candidates:
+            aa = c[0]["aa_change"]
+            if aa not in seen_aa:
+                chosen.append(c)
+                seen_aa.add(aa)
+            if len(chosen) >= max_var_labels:
+                break
+
+    # Pre-defined clean perimeter anchor slots so callout pills NEVER collide
+    slots = [(-0.98, 0.56, "left"), (0.98, 0.56, "right"), (-0.98, -0.68, "left"), (0.98, -0.68, "right")]
+    used_slots = set()
+    for v, vx, vy, col_edge in chosen:
+        # Pick closest unused corner slot
+        best_s = min(
+            [si for si in range(len(slots)) if si not in used_slots],
+            key=lambda si: math.hypot(slots[si][0] - vx, slots[si][1] - vy),
+        )
+        used_slots.add(best_s)
+        tx, ty, ha = slots[best_s]
+        if is_quant:
+            short_lbl = f"{v['aa_change']} ({v['beta']:+.2f} SD)"
+        else:
+            short_lbl = f"{v['aa_change']} ({v['y']}:{v['c']})"
+        ax.annotate(
+            short_lbl,
+            xy=(vx, vy), xytext=(tx, ty),
+            ha=ha, va="center",
+            fontsize=(6.5 if compact else 7.1), fontweight="bold", family="monospace", color=col_edge,
+            bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor=col_edge, lw=0.85, alpha=0.95),
+            arrowprops=dict(arrowstyle="-", color=col_edge, lw=0.85, shrinkA=2, shrinkB=4),
+            zorder=8.5,
+        )
+
+    # Active-site gold callout pill if present
+    if active_site_label and act_anchor_xy is not None:
+        rem = [si for si in range(len(slots)) if si not in used_slots]
+        if rem:
+            ax_x, ax_y = act_anchor_xy
+            best_s = min(rem, key=lambda si: math.hypot(slots[si][0] - ax_x, slots[si][1] - ax_y))
+            tx, ty, ha = slots[best_s]
+            ax.annotate(
+                f"★ {active_site_label}",
+                xy=(ax_x, ax_y), xytext=(tx, ty),
+                ha=ha, va="center",
+                fontsize=(6.4 if compact else 7.0), fontweight="bold", color="#92400E",
+                bbox=dict(boxstyle="round,pad=0.22", facecolor="#FEF3C7", edgecolor="#D97706", lw=0.85, alpha=0.96),
+                arrowprops=dict(arrowstyle="-", color="#D97706", lw=0.85, shrinkA=2, shrinkB=4),
+                zorder=8.6,
+            )
+
+    # 6. Clean Header Strip & Bottom Telemetry Bar (zero overlap!)
+    ax.text(-1.05, 1.17, title, color=NAVY, fontsize=(8.2 if compact else 9.0), fontweight="bold", va="top", ha="left", zorder=10)
+    ax.text(-1.05, 0.99, subtitle, color=TEAL, fontsize=(6.5 if compact else 7.2), fontweight="bold", family="monospace", va="top", ha="left", zorder=10)
+    ax.text(1.05, 1.16, zoom_badge,
+            color=SLATE, fontsize=6.0, family="monospace", va="top", ha="right",
+            bbox=dict(boxstyle="round,pad=0.16", facecolor="#EFF6FF", edgecolor="#CBD5E1", lw=0.6), zorder=10)
+
+    # Crisp bottom metrics bar
+    ax.add_patch(FancyBboxPatch((-1.10, -1.16), 2.20, 0.22, boxstyle="square,pad=0",
+                                facecolor="#F1F5F9", edgecolor="none", zorder=9))
+    ax.plot([-1.12, 1.12], [-0.94, -0.94], color="#CBD5E1", lw=0.75, zorder=9.2)
     m = st.get("metrics", {})
     vol_v = m.get("top_pocket_vol_A3", 0)
     d_v = float(m.get("top_pocket_druggability", 0) or 0)
@@ -183,9 +421,37 @@ def render_3d_panel_light(
         foot = f"Non-sp {m.get('log10_BF_nonspatial', 0):+.1f} | D={d_v:.2f} | {lv_s}"
         f_fs = 6.3
     else:
-        foot = f"Non-sp {m.get('log10_BF_nonspatial', 0):+.2f} | {geo} | {lv_s}"
-        f_fs = 6.8
-    ax.text(-0.98, -1.03, foot, color="#CBD5E1", fontsize=f_fs, family="monospace", va="bottom", ha="left", zorder=6)
+        foot = f"Non-sp {m.get('log10_BF_nonspatial', 0):+.2f}  |  {geo}  |  {lv_s}"
+        f_fs = 6.9
+    ax.text(0.0, -1.05, foot, color="#1E293B", fontsize=f_fs, fontweight="bold", family="monospace",
+            va="center", ha="center", zorder=10)
+
+
+def add_3d_legend_bar(fig, is_quant: bool = False):
+    """Add an unmistakable, crystal-clear visual legend directly beneath the 3D structural panels."""
+    if is_quant:
+        handles = [
+            Line2D([0], [0], color="#0D9488", lw=3.2, label="Druggable 3D Pocket Lining & Cavity"),
+            Line2D([0], [0], color="#64748B", lw=2.2, alpha=0.65, label="Folded AlphaFold Ribbon (pLDDT ≥ 55)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#10B981", markeredgecolor="#065F46", ms=7.5, label="Height-Increasing Allele (+SD)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#EF4444", markeredgecolor="#7F1D1D", ms=7.5, label="Height-Decreasing Allele (−SD)"),
+            Line2D([0], [0], marker="*", color="w", markerfacecolor="#F59E0B", markeredgecolor="#78350F", ms=9.5, label="UniProt Active / Binding Site"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#94A3B8", ms=5.0, alpha=0.6, label="Outside-Pocket Alleles"),
+        ]
+    else:
+        handles = [
+            Line2D([0], [0], color="#0D9488", lw=3.2, label="Druggable 3D Pocket Lining & Cavity"),
+            Line2D([0], [0], color="#64748B", lw=2.2, alpha=0.65, label="Folded AlphaFold Ribbon (pLDDT ≥ 55)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#EF4444", markeredgecolor="#7F1D1D", ms=7.5, label="Case-Enriched Pocket Allele (Risk +)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#2563EB", markeredgecolor="#1E3A8A", ms=7.5, label="Control-Enriched Allele (Protective −)"),
+            Line2D([0], [0], marker="*", color="w", markerfacecolor="#F59E0B", markeredgecolor="#78350F", ms=9.5, label="UniProt Active / Binding Site"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#94A3B8", ms=5.0, alpha=0.6, label="Outside-Pocket Alleles"),
+        ]
+    fig.legend(
+        handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.02),
+        ncol=3, fontsize=7.6, frameon=True, facecolor="#F8FAFC", edgecolor="#CBD5E1",
+        columnspacing=1.5, handletextpad=0.6,
+    )
 
 
 def save_fig(fig, name: str):
@@ -210,7 +476,6 @@ def make_fig1():
     fig = plt.figure(figsize=(13.8, 4.5))
     gs = GridSpec(1, 3, width_ratios=[1.12, 1.15, 1.15], wspace=0.44)
 
-    # Panel a: Druggability histogram of all 163,171 AlphaFold v6 pockets
     ax1 = fig.add_subplot(gs[0])
     clean_ax(ax1)
     d = pock["druggability"].to_numpy()
@@ -229,7 +494,6 @@ def make_fig1():
     ax1.set_title("AlphaFold v6 Atlas (21,686 PDBs)", fontsize=9.6, fontweight="bold", color=NAVY, pad=9)
     panel_label(ax1, "a", -0.15, 1.10)
 
-    # Panel b: Volume vs Druggability 2D density hexbin
     ax2 = fig.add_subplot(gs[1])
     clean_ax(ax2)
     sub = pock[(pock["vol_A3"] >= 40) & (pock["vol_A3"] <= 15000)].sample(min(60000, len(pock)), random_state=42)
@@ -241,9 +505,8 @@ def make_fig1():
     ax2.set_xlabel(r"$\log_{10}(\mathrm{Pocket\ Volume}\ [\mathrm{\AA}^3])$", fontsize=9.0, fontweight="bold")
     ax2.set_ylabel("Druggability Score ($D_k$)", fontsize=9.0, fontweight="bold")
     ax2.set_title("Volume vs. Druggability (163,171 Cavities)", fontsize=9.6, fontweight="bold", color=NAVY, pad=9)
-    panel_label(ax2, "b", -0.16, 1.10)
+    panel_label(ax2, "b", -0.20, 1.10)
 
-    # Panel c: Independent UniProt 200-protein active/binding site validation
     ax3 = fig.add_subplot(gs[2])
     clean_ax(ax3)
     metrics = [
@@ -286,9 +549,8 @@ def make_fig2():
     hgt_p = pd.read_csv(f"{BASE}/results/height/height_sbgmr_perm_null.tsv.gz", sep="\t", low_memory=False)
 
     fig = plt.figure(figsize=(13.4, 4.6))
-    gs = GridSpec(1, 3, width_ratios=[1.25, 1.15, 1.10], wspace=0.30)
+    gs = GridSpec(1, 3, width_ratios=[1.25, 1.15, 1.10], wspace=0.32)
 
-    # Panel a: Length-invariant Conditional 3D Gain median & 95th percentile vs coding gene size n_g
     ax1 = fig.add_subplot(gs[0])
     clean_ax(ax1)
     cohorts = [
@@ -301,9 +563,7 @@ def make_fig2():
     mids = np.sqrt(edges[:-1] * edges[1:])
     for lbl, df, col in cohorts:
         sub = df[df["n_spatial_candidates"] >= 1]
-        meds = []
-        p95s = []
-        xs = []
+        meds, p95s, xs = [], [], []
         for lo, hi, m in zip(edges[:-1], edges[1:], mids):
             b = sub[(sub["n_variants"] >= lo) & (sub["n_variants"] < hi)]["log10_BF_spatial_cond"]
             if len(b) >= 15:
@@ -321,7 +581,6 @@ def make_fig2():
     ax1.legend(loc="center left", fontsize=7.4, frameon=True, facecolor="white", framealpha=0.92)
     panel_label(ax1, "a", -0.15, 1.09)
 
-    # Panel b: Full-Exome 3D Coordinate-Permutation Null QQ / Survival Tail (BipEx & Height)
     ax2 = fig.add_subplot(gs[1])
     clean_ax(ax2)
     for lbl, obs_df, perm_df, col in [
@@ -350,7 +609,6 @@ def make_fig2():
              bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#CBD5E1", alpha=0.96))
     panel_label(ax2, "b", -0.15, 1.09)
 
-    # Panel c: LOVO Multi-Allele Convergence Audit across all 4 traits
     ax3 = fig.add_subplot(gs[2])
     clean_ax(ax3)
     cat = pd.read_csv(f"{BASE}/results/annotations/all_traits_spatial_pocket_binder_catalog.tsv", sep="\t", low_memory=False)
@@ -364,7 +622,6 @@ def make_fig2():
     ax3.plot([0, 15], [0, 15], ":", color=SLATE, lw=0.9)
     ax3.axhline(1.5, color=TEAL, ls="--", lw=1.0)
     ax3.text(15.2, 1.78, "Multi-allele LOVO ≥ 1.5", ha="right", color=TEAL, fontsize=7.3, fontweight="bold")
-    # Annotate flagship multi-allele genes (clean non-overlapping offsets)
     annot_g = {"SHANK1": (-2.4, 3.0), "GRIN1": (2.5, 1.4), "MINDY2": (3.0, -1.7), "SEL1L": (3.2, -0.3),
                "PCSK5": (-3.0, 1.1), "PTPN11": (-3.6, -0.8), "FGFR3": (-3.5, -1.2)}
     for gn, (dx, dy) in annot_g.items():
@@ -386,16 +643,15 @@ def make_fig2():
 
 
 # ======================================================================
-# FIG 3: Bipolar Disorder (BipEx v2) 3D Spatial Discoveries & Pockets
+# FIG 3: Bipolar Disorder (BipEx v2) 3D Spatial Discoveries & Clear Pockets
 # ======================================================================
 def make_fig3():
     b1 = pd.read_csv(f"{BASE}/results/bipex/bipex_sbbmr_af001_genes.tsv.gz", sep="\t", low_memory=False)
     b01 = pd.read_csv(f"{BASE}/results/bipex/bipex_sbbmr_af0001_genes.tsv.gz", sep="\t", low_memory=False)
 
-    fig = plt.figure(figsize=(13.8, 7.6))
-    gs = GridSpec(2, 6, height_ratios=[1.12, 1.0], hspace=0.36, wspace=0.46)
+    fig = plt.figure(figsize=(13.8, 8.2))
+    gs = GridSpec(2, 6, height_ratios=[1.02, 1.12], hspace=0.34, wspace=0.44)
 
-    # Panel a (top left, cols 0..3): Non-spatial vs Best 3D Spatial scatter across 17,869 Bipolar genes
     ax1 = fig.add_subplot(gs[0, :3])
     clean_ax(ax1)
     b1["best_3d"] = np.maximum.reduce([
@@ -417,7 +673,6 @@ def make_fig3():
                 s=46, color=BLUE, edgecolors="white", lw=0.6, label="Established + 3D Pocket (≥2)", zorder=4)
     ax1.scatter(np.clip(sub.loc[rescued, "log10_BF_nonspatial"], -1.5, 8.5), np.clip(sub.loc[rescued, "best_3d"], -0.8, 4.5),
                 s=58, marker="s", color=TEAL, edgecolors=NAVY, lw=0.7, label="3D Rescued Missed Opportunities (n=18)", zorder=5)
-
     ax1.axvline(2.0, color=SLATE, ls="--", lw=0.9)
     ax1.axhline(2.0, color=TEAL, ls="--", lw=1.0)
     ax1.text(-1.35, 4.18, "Rescued by 3D Structure\n(Missed by Non-Spatial & Portal)", color=TEAL, fontsize=7.8, fontweight="bold")
@@ -446,7 +701,6 @@ def make_fig3():
     ax1.legend(loc="lower right", fontsize=7.5, frameon=True, facecolor="white")
     panel_label(ax1, "a", -0.12, 1.08)
 
-    # Panel b (top right, cols 3..6): Top 8 Exome-Wide Druggable Pocket × AlphaMissense (AF <= 1e-4)
     ax2 = fig.add_subplot(gs[0, 3:])
     clean_ax(ax2)
     top8 = b01.sort_values("log10_BF_global_pocket_sev", ascending=False).head(8).iloc[::-1]
@@ -475,27 +729,37 @@ def make_fig3():
     ax2.set_title("Top 6 Exome Hits Are All Synaptic / Ca²⁺ / Protease Genes", fontsize=9.8, fontweight="bold", color=NAVY, pad=8)
     panel_label(ax2, "b", -0.16, 1.08)
 
-    # Bottom row (c, d, e): 3 real 3D AlphaFold Bipolar structural pocket renders
+    # Bottom row (c, d, e): Crystal-clear zoomed 3D pocket views with allele & active-site callouts
     ax3 = fig.add_subplot(gs[1, 0:2])
-    render_3d_panel_light(ax3, "bipolar_SPTBN4", "SPTBN4 (RESCUED AIS Scaffold)",
-                          "Pocket×AM +2.97 | 1,400 Å³ White-Space", yaw=0.55, pitch=0.25, border_col=TEAL)
-    panel_label(ax3, "c", -0.06, 1.11)
+    render_3d_panel_clear(
+        ax3, "bipolar_SPTBN4", "SPTBN4 (Rescued AIS)",
+        "Pocket×AM +2.97 | 1,400 Å³ White-Space",
+        border_col=TEAL, pocket_zoom_radius=28.0, max_var_labels=3, yaw_nudge=0.15,
+    )
+    panel_label(ax3, "c", -0.05, 1.09)
 
     ax4 = fig.add_subplot(gs[1, 2:4])
-    render_3d_panel_light(ax4, "bipolar_SHANK1", "SHANK1 (191-aa 3D Convergence)",
-                          "1,016 Å³ Pocket | D=0.83 | LOVO +2.77", yaw=1.35, pitch=0.30, border_col=AMBER)
-    panel_label(ax4, "d", -0.06, 1.11)
+    render_3d_panel_clear(
+        ax4, "bipolar_SHANK1", "SHANK1 (191-aa Pocket)",
+        "1,016 Å³ Cavity | D=0.83 | LOVO +2.77",
+        border_col=AMBER, pocket_zoom_radius=26.0, max_var_labels=3, yaw_nudge=0.20,
+    )
+    panel_label(ax4, "d", -0.05, 1.09)
 
     ax5 = fig.add_subplot(gs[1, 4:6])
-    render_3d_panel_light(ax5, "bipolar_ADAM10", "ADAM10 (RESCUED Zn²⁺ Protease)",
-                          "Hits Zn²⁺ Active Site @173/384 | Aderbasib", yaw=2.15, pitch=0.22, border_col=CORAL)
-    panel_label(ax5, "e", -0.06, 1.11)
+    render_3d_panel_clear(
+        ax5, "bipolar_ADAM10", "ADAM10 (Rescued Zn²⁺)",
+        "Catalytic Zn²⁺ Pocket | Aderbasib",
+        border_col=CORAL, pocket_zoom_radius=26.0, active_site_label="Zn²⁺ 173/383/387", max_var_labels=2, yaw_nudge=0.35,
+    )
+    panel_label(ax5, "e", -0.05, 1.09)
 
+    add_3d_legend_bar(fig, is_quant=False)
     save_fig(fig, "fig3_bipolar_spatial_discoveries")
 
 
 # ======================================================================
-# FIG 4: Epilepsy (Epi25) & Inflammatory Bowel Disease (IBD) Rescues
+# FIG 4: Epilepsy (Epi25) & Inflammatory Bowel Disease (IBD) Clear Rescues
 # ======================================================================
 def make_fig4():
     epi = pd.read_csv(f"{BASE}/results/epi25/epi25_sbbmr_af0001_genes.tsv.gz", sep="\t", low_memory=False)
@@ -522,10 +786,9 @@ def make_fig4():
     ])
     ibd_best = ibd_all.sort_values("best_3d", ascending=False).drop_duplicates("gene_name")
 
-    fig = plt.figure(figsize=(13.4, 7.8))
-    gs = GridSpec(2, 4, height_ratios=[1.12, 1.0], hspace=0.35, wspace=0.28)
+    fig = plt.figure(figsize=(13.8, 8.3))
+    gs = GridSpec(2, 4, height_ratios=[1.02, 1.12], hspace=0.35, wspace=0.26)
 
-    # Panel a (top left, cols 0..2): Epilepsy Non-Spatial vs 3D Spatial
     ax1 = fig.add_subplot(gs[0, :2])
     clean_ax(ax1)
     resc_e = (epi_best["log10_BF_nonspatial"] < 2.0) & (epi_best["best_3d"] >= 2.0)
@@ -558,7 +821,6 @@ def make_fig4():
     ax1.legend(loc="lower right", fontsize=7.2, frameon=True, facecolor="white")
     panel_label(ax1, "a", -0.12, 1.08)
 
-    # Panel b (top right, cols 2..4): IBD Non-Spatial vs 3D Spatial
     ax2 = fig.add_subplot(gs[0, 2:])
     clean_ax(ax2)
     resc_i = (ibd_best["log10_BF_nonspatial"] < 2.0) & (ibd_best["best_3d"] >= 2.0)
@@ -591,22 +853,27 @@ def make_fig4():
     ax2.legend(loc="lower right", fontsize=7.2, frameon=True, facecolor="white")
     panel_label(ax2, "b", -0.12, 1.08)
 
-    # Bottom row (c, d, e, f): 4 real 3D AlphaFold structures (GRIN1, MINDY2, SEL1L, NOD2)
-    for col_idx, (key, t1, t2, yaw, bcol, pl) in enumerate([
-        ("epilepsy_GRIN1", "GRIN1 (DEE • Rescued)", "1,496 Å³ Gly688/732", 0.55, PURPLE, "c"),
-        ("epilepsy_MINDY2", "MINDY2 (Novel DUB)", "472 Å³ Cys266/His448", 1.45, AMBER, "d"),
-        ("ibd_SEL1L", "SEL1L (CD • Rescued)", "Paneth ERAD | pSev +3.27", 0.95, CORAL, "e"),
-        ("ibd_NOD2", "NOD2 (IBD • ADP Site)", "2,008 Å³ Walker-A", 2.25, TEAL, "f"),
-    ]):
+    # Bottom row (c, d, e, f): Crystal-clear pocket-domain 3D renders with residue + active-site callouts
+    specs = [
+        ("epilepsy_GRIN1", "GRIN1 (DEE • Rescued)", "1,496 Å³ Glycine Pocket", PURPLE, "c", 28.0, "Gly688/516", 2),
+        ("epilepsy_MINDY2", "MINDY2 (Novel DUB)", "472 Å³ White-Space", AMBER, "d", 24.0, "Cys266/His448", 2),
+        ("ibd_SEL1L", "SEL1L (CD • Rescued)", "Paneth ERAD | pSev +3.27", CORAL, "e", 25.0, "", 2),
+        ("ibd_NOD2", "NOD2 (IBD • ADP Site)", "2,008 Å³ Walker-A", TEAL, "f", 28.0, "ADP 239/252", 2),
+    ]
+    for col_idx, (key, t1, t2, bcol, pl, zrad, asite, mvl) in enumerate(specs):
         axi = fig.add_subplot(gs[1, col_idx])
-        render_3d_panel_light(axi, key, t1, t2, yaw=yaw, pitch=0.26, border_col=bcol, zoom=1.10, compact=True)
-        panel_label(axi, pl, -0.08, 1.11)
+        render_3d_panel_clear(
+            axi, key, t1, t2, border_col=bcol, compact=True,
+            pocket_zoom_radius=zrad, active_site_label=asite, max_var_labels=mvl,
+        )
+        panel_label(axi, pl, -0.06, 1.09)
 
+    add_3d_legend_bar(fig, is_quant=False)
     save_fig(fig, "fig4_epilepsy_and_ibd_spatial")
 
 
 # ======================================================================
-# FIG 5: Standing Height Exact Closed-Form sBGMR & Opposing Polarity
+# FIG 5: Standing Height Exact Closed-Form sBGMR & Clear Opposing Polarity
 # ======================================================================
 def make_fig5():
     h = pd.read_csv(f"{BASE}/results/height/height_sbgmr_af001_genes.tsv.gz", sep="\t", low_memory=False)
@@ -618,10 +885,9 @@ def make_fig5():
         h["log10_BF_spatial_GP"].fillna(-1),
     ])
 
-    fig = plt.figure(figsize=(13.8, 7.8))
-    gs = GridSpec(2, 6, height_ratios=[1.12, 1.0], hspace=0.36, wspace=0.46)
+    fig = plt.figure(figsize=(13.8, 8.3))
+    gs = GridSpec(2, 6, height_ratios=[1.02, 1.12], hspace=0.35, wspace=0.44)
 
-    # Panel a (top left, cols 0..3): Non-Spatial vs Conditional 3D Gain scatter
     ax1 = fig.add_subplot(gs[0, :3])
     clean_ax(ax1)
     resc = (h["log10_BF_nonspatial"] < 2.0) & (h["best_3d"] >= 2.0)
@@ -654,7 +920,6 @@ def make_fig5():
     ax1.legend(loc="center right", bbox_to_anchor=(0.98, 0.56), fontsize=7.2, frameon=True, facecolor="white", framealpha=0.95)
     panel_label(ax1, "a", -0.12, 1.08)
 
-    # Panel b (top right, cols 3..6): Top 10 Opposing-Polarity & Rescued Conditional 3D Gain Bar Chart
     ax2 = fig.add_subplot(gs[0, 3:])
     clean_ax(ax2)
     spotlight_genes = ["FGFR3", "SCUBE3", "PDE5A", "BMP6", "FGF2", "PTPN11", "PTCH1", "HTRA1", "PCSK5", "ASH1L"]
@@ -675,22 +940,35 @@ def make_fig5():
     ax2.set_title("Top Conditional 3D Gains: Rescued vs. Opposing-Polarity", fontsize=9.8, fontweight="bold", color=NAVY, pad=8)
     panel_label(ax2, "b", -0.15, 1.08)
 
-    # Bottom row (c, d, e): Real 3D AlphaFold renders of PDE5A, FGFR3, PCSK5
+    # Bottom row (c, d, e): Crystal-clear 3D pocket renders of PDE5A, FGFR3 (opposing!), PCSK5
     ax3 = fig.add_subplot(gs[1, 0:2])
-    render_3d_panel_light(ax3, "height_PDE5A", "PDE5A (RESCUED Sildenafil Pocket)",
-                          "1,072 Å³ Zn²⁺ | Cond +9.39 | LoF +Height", yaw=0.50, pitch=0.26, is_quant=True, border_col=GREEN)
-    panel_label(ax3, "c", -0.06, 1.11)
+    render_3d_panel_clear(
+        ax3, "height_PDE5A", "PDE5A (Sildenafil Cavity)",
+        "1,072 Å³ Zn²⁺ | Cond +9.39 | LoF +Height",
+        is_quant=True, border_col=GREEN, pocket_zoom_radius=26.0,
+        active_site_label="H613 / Zn²⁺ 617", max_var_labels=3, yaw_nudge=0.15,
+    )
+    panel_label(ax3, "c", -0.05, 1.09)
 
     ax4 = fig.add_subplot(gs[1, 2:4])
-    render_3d_panel_light(ax4, "height_FGFR3", "FGFR3 (Opposing-Polarity +56.1)",
-                          "Dwarfism (−SD coral) vs. LoF (+SD green)", yaw=1.65, pitch=0.28, is_quant=True, border_col=AMBER)
-    panel_label(ax4, "d", -0.06, 1.11)
+    render_3d_panel_clear(
+        ax4, "height_FGFR3", "FGFR3 (Opposing +56.1)",
+        "Activating (−SD red) vs. LoF (+SD green)",
+        is_quant=True, border_col=AMBER, pocket_zoom_radius=None, show_opposing_tall=True,
+        active_site_label="Kinase ATP 478–508", max_var_labels=2, yaw_nudge=0.25,
+    )
+    panel_label(ax4, "d", -0.05, 1.09)
 
     ax5 = fig.add_subplot(gs[1, 4:6])
-    render_3d_panel_light(ax5, "height_PCSK5", "PCSK5 (RESCUED Subtilisin Triad)",
-                          "2,056 Å³ | Non-sp −0.18 → LOVO +9.98", yaw=0.80, pitch=0.24, is_quant=True, border_col=TEAL)
-    panel_label(ax5, "e", -0.06, 1.11)
+    render_3d_panel_clear(
+        ax5, "height_PCSK5", "PCSK5 (Subtilisin Triad)",
+        "2,056 Å³ | Non-sp −0.18 → LOVO +9.98",
+        is_quant=True, border_col=TEAL, pocket_zoom_radius=34.0,
+        active_site_label="Triad D171/H212", max_var_labels=2, yaw_nudge=0.20,
+    )
+    panel_label(ax5, "e", -0.05, 1.09)
 
+    add_3d_legend_bar(fig, is_quant=True)
     save_fig(fig, "fig5_standing_height_sbgmr")
 
 
@@ -711,7 +989,6 @@ def make_fig6():
     fig = plt.figure(figsize=(14.0, 5.0))
     gs = GridSpec(1, 3, width_ratios=[1.22, 0.92, 1.42], wspace=0.42)
 
-    # Panel a: Druggability vs Best 3D Spatial BF colored by ChEMBL/DrugBank Tractability
     ax1 = fig.add_subplot(gs[0])
     clean_ax(ax1)
     class_styles = [
@@ -750,7 +1027,6 @@ def make_fig6():
     ax1.legend(loc="upper left", fontsize=6.9, frameon=True, facecolor="white")
     panel_label(ax1, "a", -0.15, 1.09)
 
-    # Panel b: Tractability Breakdown by Trait (stacked horizontal bars)
     ax2 = fig.add_subplot(gs[1])
     clean_ax(ax2)
     tr_order = [("Standing_Height", "Standing\nHeight"), ("IBD", "IBD\n(CD/UC)"),
@@ -774,7 +1050,6 @@ def make_fig6():
     ax2.set_xlim(0, 65)
     panel_label(ax2, "b", -0.22, 1.09)
 
-    # Panel c: Curated UniProt Active/Binding-Site Co-Localization Table/Scorecard
     ax3 = fig.add_subplot(gs[2])
     ax3.axis("off")
     ax3.set_xlim(0, 10)
@@ -811,7 +1086,7 @@ def main():
     t0 = time.time()
     os.makedirs(FIG_DIR, exist_ok=True)
     os.makedirs(WEB_FIG_DIR, exist_ok=True)
-    print("[Step 8] Generating 6 Nature Genetics publication figures...", flush=True)
+    print("[Step 8] Generating 6 publication figures with crystal-clear 3D pocket renders...", flush=True)
     make_fig1()
     make_fig2()
     make_fig3()

@@ -495,7 +495,7 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-2.5 text-sm font-bold text-slate-200 hover:border-slate-500 hover:text-white transition"
             >
               <BookOpen className="h-4 w-4" />
-              Nature Genetics Manuscript (PDF)
+              Research Manuscript (PDF)
             </a>
           </div>
 
@@ -1220,13 +1220,13 @@ export default function App() {
         </div>
       </section>
 
-      {/* SECTION 6: Publication Figure Gallery & Nature Genetics Manuscript */}
+      {/* SECTION 6: Publication Figure Gallery & Research Manuscript */}
       <section id="figures" className="border-t border-slate-800/80 bg-[#080d1a] py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-sky-400">
-                Nature Genetics-Style Manuscript &amp; Vector Figures
+                Research Manuscript &amp; Vector Figures
               </div>
               <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
                 Publication Figures &amp; Complete Study Writeup
