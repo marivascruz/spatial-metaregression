@@ -1,0 +1,115 @@
+{
+  "schema": "paper2agent/v1",
+  "site_id": "spatial-metaregression",
+  "server_name": "spatial-metaregression-paper2agent",
+  "version": "1.0.0",
+  "protocol": "MCP (JSON-RPC 2.0 over stdio)",
+  "protocol_version": "2024-11-05",
+  "paper": {
+    "title": "Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals",
+    "authors": [
+      "Manuel A. Rivas"
+    ],
+    "affiliation": "Department of Biomedical Data Science, Stanford University",
+    "preprint_id": "MEDRXIV/2026/369718",
+    "manuscript_pdf_url": "https://marivascruz.github.io/spatial-metaregression/docs/spatial_metaregression_manuscript.pdf",
+    "portal_url": "https://marivascruz.github.io/spatial-metaregression/",
+    "repository_url": "https://github.com/marivascruz/spatial-metaregression",
+    "package_url": "https://github.com/marivascruz/sbmr"
+  },
+  "entrypoint": {
+    "language": "python3",
+    "script": "paper2agent/src/spatial_metaregression_mcp.py",
+    "raw_script_url": "https://raw.githubusercontent.com/marivascruz/spatial-metaregression/main/paper2agent/src/spatial_metaregression_mcp.py",
+    "zero_dependency_stdlib": true,
+    "claude_mcp_add": "claude mcp add spatial-metaregression-paper2agent --scope user -- python3 /path/to/spatial-metaregression/paper2agent/src/spatial_metaregression_mcp.py",
+    "one_line_remote_install": "mkdir -p ~/.rivas-paper2agent && curl -fsSL https://raw.githubusercontent.com/marivascruz/spatial-metaregression/main/paper2agent/src/spatial_metaregression_mcp.py -o ~/.rivas-paper2agent/spatial_metaregression_mcp.py && claude mcp add spatial-metaregression-paper2agent --scope user -- python3 ~/.rivas-paper2agent/spatial_metaregression_mcp.py"
+  },
+  "capabilities": {
+    "tools": [
+      {
+        "name": "get_atlas_and_cohort_summary",
+        "description": "Return proteome-wide AlphaFold v6 pocket atlas validation and cohort calibration metrics."
+      },
+      {
+        "name": "search_spatial_discoveries",
+        "description": "Search the 311 trait-gene 3D spatial pocket catalog across Bipolar, Epilepsy, IBD, and Standing Height."
+      },
+      {
+        "name": "list_available_3d_structures",
+        "description": "List all 44 spotlight proteins with exported 3D AlphaFold coordinates, pockets, and driving mutations."
+      },
+      {
+        "name": "inspect_3d_protein_structure",
+        "description": "Inspect a spotlight protein's 3D AlphaFold pockets, catalytic sites, DrugBank ligands, and top driving mutations."
+      },
+      {
+        "name": "list_druggable_whitespace_pockets",
+        "description": "List unliganded white-space prime druggable pockets (D_k >= 0.70) prioritized for de novo small-molecule binders."
+      },
+      {
+        "name": "convert_pocket_volume_diameter",
+        "description": "Convert between cubic pocket volume (A^3) and equivalent spherical linear diameter d = (6V/pi)^(1/3) (A)."
+      },
+      {
+        "name": "compute_sbgmr_re_demo",
+        "description": "Run closed-form random-effects sBGMR-RE (DerSimonian-Laird tau^2 + |z_RE| Winsorization) on variant stats."
+      }
+    ],
+    "resources": [
+      {
+        "uri": "paper://spatial/metadata",
+        "name": "Spatial Meta-Regression Paper Metadata",
+        "mimeType": "application/json"
+      },
+      {
+        "uri": "paper://spatial/abstract",
+        "name": "Manuscript Abstract",
+        "mimeType": "text/plain"
+      },
+      {
+        "uri": "paper://spatial/atlas-validation",
+        "name": "AlphaFold v6 Pocket Atlas Validation",
+        "mimeType": "application/json"
+      },
+      {
+        "uri": "paper://spatial/tractability-summary",
+        "name": "Drug Repurposing & White-Space Pocket Summary",
+        "mimeType": "application/json"
+      }
+    ],
+    "prompts": [
+      {
+        "name": "reproduce_standing_height_re_calibration",
+        "description": "Verify the sBGMR-RE permutation null calibration and top rescued Standing Height discoveries (PCSK5, ASH1L, NPR2, PTPN11)."
+      },
+      {
+        "name": "investigate_druggable_pocket",
+        "description": "Build a medicinal-chemistry and human-genetics dossier for a specific gene's 3D AlphaFold pocket."
+      },
+      {
+        "name": "audit_gene_3d_signal",
+        "description": "Check whether a candidate gene has a calibrated 3D pocket signal, opposing-polarity domains, or white-space binder opportunity."
+      }
+    ]
+  },
+  "sample_prompts": [
+    "Inspect the 3D AlphaFold pocket and top driving mutations of PCSK5 in Standing Height.",
+    "List the top unliganded white-space prime druggable pockets in Epilepsy and Bipolar Disorder.",
+    "Verify the sBGMR-RE full-exome 3D coordinate-permutation calibration in Standing Height."
+  ],
+  "validation": {
+    "status": "PASSED",
+    "verified_at": "2026-12-05T20:05:27Z",
+    "self_test_checks": {
+      "pdbs_processed": 21686,
+      "total_pockets": 163171,
+      "height_sbgmr_re_perm_fp": 4,
+      "pcsk5_top_mutations": 10,
+      "whitespace_pockets": 80,
+      "pcsk5_diameter_A": 15.776,
+      "sbgmr_re_spike_dampened_log10BF": 9.7822
+    },
+    "verified_rpc_calls": 4
+  }
+}

@@ -1,0 +1,3 @@
+# Zero mandatory external dependencies: Python 3.9+ standard library implements
+# full MCP JSON-RPC 2.0 stdio transport + HTTPS JSON caching.
+# Optional: fastmcp>=2.0.0

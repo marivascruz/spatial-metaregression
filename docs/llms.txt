@@ -1,0 +1,30 @@
+# 3D Spatial Bayesian Meta-Regression — Paper2Agent & LLM Discovery Guide
+
+> Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals (Manuel A. Rivas, Department of Biomedical Data Science, Stanford University)
+
+- Interactive Portal: https://marivascruz.github.io/spatial-metaregression/
+- Manuscript PDF: https://marivascruz.github.io/spatial-metaregression/docs/spatial_metaregression_manuscript.pdf
+- GitHub Repository: https://github.com/marivascruz/spatial-metaregression
+- Paper2Agent Metadata (JSON): https://marivascruz.github.io/spatial-metaregression/paper2agent/metadata.json
+- Paper2Agent MCP Server Script: https://raw.githubusercontent.com/marivascruz/spatial-metaregression/main/paper2agent/src/spatial_metaregression_mcp.py
+- Unified Rivas Lab Paper2Agent Hub (All 5 Sites): https://marivascruz.github.io/#paper2agent
+
+## MCP Tools (7)
+- **`get_atlas_and_cohort_summary`** — Return proteome-wide AlphaFold v6 pocket atlas validation and cohort calibration metrics.
+- **`search_spatial_discoveries`** — Search the 311 trait-gene 3D spatial pocket catalog across Bipolar, Epilepsy, IBD, and Standing Height.
+- **`list_available_3d_structures`** — List all 44 spotlight proteins with exported 3D AlphaFold coordinates, pockets, and driving mutations.
+- **`inspect_3d_protein_structure`** — Inspect a spotlight protein's 3D AlphaFold pockets, catalytic sites, DrugBank ligands, and top driving mutations.
+- **`list_druggable_whitespace_pockets`** — List unliganded white-space prime druggable pockets (D_k >= 0.70) prioritized for de novo small-molecule binders.
+- **`convert_pocket_volume_diameter`** — Convert between cubic pocket volume (A^3) and equivalent spherical linear diameter d = (6V/pi)^(1/3) (A).
+- **`compute_sbgmr_re_demo`** — Run closed-form random-effects sBGMR-RE (DerSimonian-Laird tau^2 + |z_RE| Winsorization) on variant stats.
+
+## MCP Resources (4)
+- **`paper://spatial/metadata`** (`application/json`) — Paper2Agent metadata, manuscript PDF URL, preprint ID, and software repositories.
+- **`paper://spatial/abstract`** (`text/plain`) — Full calibrated sBBMR & sBGMR-RE manuscript abstract.
+- **`paper://spatial/atlas-validation`** (`application/json`) — Proteome-wide pocket counts and independent UniProt active/binding-site validation metrics.
+- **`paper://spatial/tractability-summary`** (`application/json`) — Cross-trait breakdown of approved drugs, clinical/probe ligands, and unliganded white-space pockets.
+
+## One-Line Claude Code Setup
+```bash
+mkdir -p ~/.rivas-paper2agent && curl -fsSL https://raw.githubusercontent.com/marivascruz/spatial-metaregression/main/paper2agent/src/spatial_metaregression_mcp.py -o ~/.rivas-paper2agent/spatial_metaregression_mcp.py && claude mcp add spatial-metaregression-paper2agent --scope user -- python3 ~/.rivas-paper2agent/spatial_metaregression_mcp.py
+```
