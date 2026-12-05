@@ -1239,7 +1239,7 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-sky-400 transition"
             >
               <Download className="h-4 w-4" />
-              Open Full 12-Page Manuscript PDF
+              Open Full 13-Page Manuscript PDF
             </a>
           </div>
 
@@ -1265,6 +1265,16 @@ export default function App() {
               </div>
             ))}
           </div>
+
+          {/* Use of Artificial Intelligence Disclosure */}
+          <div className="mt-8 rounded-2xl border border-slate-800 bg-[#0b1222] p-5">
+            <div className="font-mono text-xs font-bold uppercase tracking-wider text-teal-400">
+              Transparency &amp; Use of Artificial Intelligence
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+              This study distinguishes between (i) fixed, pre-trained scientific deep-learning annotations used as deterministic input features (<strong className="text-slate-100">AlphaFold DB v6</strong> 3D protein structures and <strong className="text-slate-100">AlphaMissense</strong> pathogenicity scores) and (ii) agentic generative AI assistance via <strong className="text-slate-100">Google Antigravity</strong> powered by the <strong className="text-slate-100">Neon</strong> foundation model. Under continuous human direction and review by Manuel A. Rivas, the AI assistant and Neon model were used to implement and unit-test the Numba pocket detector, <code className="text-teal-300">sBBMR</code>/<code className="text-teal-300">sBGMR</code> engines, and the standalone <code className="text-teal-300">sbmr</code> Python package; orchestrate the 21,686-structure pocket scan, UniProt benchmark, exome-wide scans, 51,711-pair 3D coordinate-permutation null audits, LOVO checks, and UniProt/DrugBank/ChEMBL queries; and produce the publication figures, interactive 3D web portal, 3Blue1Brown-style explainer video, and LaTeX manuscript drafts. All scientific conceptualization, modeling choices, critical review, and final verification were performed by the author; all empirical results were computed deterministically from public exome summary statistics and reference databases with no AI-fabricated data or statistics.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -1274,9 +1284,17 @@ export default function App() {
           <div>
             <strong className="text-slate-200">Manuel A. Rivas</strong> • Department of Biomedical Data Science, Stanford University
           </div>
-          <div className="flex items-center gap-4 font-mono">
+          <div className="flex flex-wrap items-center gap-4 font-mono">
             <a href="https://marivascruz.github.io/" className="hover:text-teal-300 transition">
               marivascruz.github.io
+            </a>
+            <a
+              href="https://github.com/marivascruz/sbmr"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-teal-300 transition"
+            >
+              sbmr Package
             </a>
             <a
               href="https://github.com/marivascruz/spatial-metaregression"
@@ -1284,7 +1302,7 @@ export default function App() {
               rel="noreferrer"
               className="hover:text-teal-300 transition"
             >
-              GitHub Repo
+              Study Repo
             </a>
             <a
               href="./docs/spatial_metaregression_manuscript.pdf"
