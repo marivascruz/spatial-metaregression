@@ -1,0 +1,12 @@
+{
+  "n_uniprot_benchmark_proteins": 200,
+  "n_curated_site_residues": 2375,
+  "recall_exact_pocket_lining": 0.8518,
+  "recall_within_6A_of_pocket": 0.9655,
+  "recall_within_6A_of_top3_pockets": 0.8859,
+  "mean_pocket_prox_active_sites": 0.7665,
+  "mean_pocket_prox_background": 0.5354,
+  "fold_enrichment_druggable_pocket": 1.77,
+  "residue_auroc_pocket_prox": 0.7679,
+  "elapsed_sec": 3.3
+}

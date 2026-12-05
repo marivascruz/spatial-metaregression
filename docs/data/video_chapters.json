@@ -1,0 +1,63 @@
+{
+  "total_duration_sec": 396.16,
+  "total_duration_label": "6:36",
+  "size_mb": 18.21,
+  "chapters": [
+    {
+      "id": 1,
+      "title": "The 3D Structural Blind Spot",
+      "start_sec": 0.0,
+      "start_label": "0:00",
+      "duration_sec": 36.27
+    },
+    {
+      "id": 2,
+      "title": "AlphaFold v6 Proteome Pocket Atlas",
+      "start_sec": 36.27,
+      "start_label": "0:36",
+      "duration_sec": 51.38
+    },
+    {
+      "id": 3,
+      "title": "Dual-Channel 3D Spatial Meta-Regression",
+      "start_sec": 87.65,
+      "start_label": "1:28",
+      "duration_sec": 52.88
+    },
+    {
+      "id": 4,
+      "title": "Exome-Wide Calibration & 3D Permutation Null",
+      "start_sec": 140.53,
+      "start_label": "2:21",
+      "duration_sec": 44.72
+    },
+    {
+      "id": 5,
+      "title": "Bipolar Disorder (BipEx v2)",
+      "start_sec": 185.25,
+      "start_label": "3:05",
+      "duration_sec": 51.01
+    },
+    {
+      "id": 6,
+      "title": "Epilepsy (Epi25) & Inflammatory Bowel Disease",
+      "start_sec": 236.26,
+      "start_label": "3:56",
+      "duration_sec": 65.8
+    },
+    {
+      "id": 7,
+      "title": "Standing Height (sBGMR) & Opposing Polarity",
+      "start_sec": 302.06,
+      "start_label": "5:02",
+      "duration_sec": 55.62
+    },
+    {
+      "id": 8,
+      "title": "Small-Molecule Binder Discovery Roadmap",
+      "start_sec": 357.68,
+      "start_label": "5:58",
+      "duration_sec": 38.48
+    }
+  ]
+}

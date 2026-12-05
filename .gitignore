@@ -1,0 +1,19 @@
+# Large binary data & build artifacts
+data/*.h5
+data/*.parquet
+data/pdbs/
+web/node_modules/
+web/public/video/
+web/public/docs/
+web/public/figures/
+video/spatial_metaregression_3b1b_explainer.mp4
+video/preview_sheets/
+manuscript/page_previews/
+manuscript/*.aux
+manuscript/*.log
+manuscript/*.out
+manuscript/*.fls
+manuscript/*.fdb_latexmk
+__pycache__/
+*.pyc
+.DS_Store
