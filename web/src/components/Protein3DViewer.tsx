@@ -152,25 +152,48 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
     }
     const pCenter: [number, number, number] = topPocket ? topPocket.center : [0, 0, 0]
 
-    // Pick top 3 unique pocket alleles for crisp on-canvas labels
+    // Pick top 4 unique driving pocket alleles (balancing opposing poles when present!) for crisp on-canvas labels & mutation table
     const inPockVars = data.variants.filter((v) => v.in_top_pocket)
+    const oppExtra = data.metrics?.has_opposing_pockets
+      ? data.variants.filter((v) => !v.in_top_pocket && v.direction > 0 && v.magnitude >= 2.0)
+      : []
+    const scoreVar = (v: Variant3D) => {
+      if (isQuantitative) return v.magnitude + (v.am >= 0.45 ? 1.5 : 0)
+      const yc = (v.y ?? 0) + (v.c ?? 0)
+      return (v.am >= 0.45 ? 10 : 0) + v.magnitude + Math.min(4, yc * 0.4)
+    }
     const labelVars: Variant3D[] = []
     const seen = new Set<string>()
-    const sorted = [...inPockVars].sort((a, b) => {
-      const aScore = (a.am >= 0.45 ? 10 : 0) + a.magnitude
-      const bScore = (b.am >= 0.45 ? 10 : 0) + b.magnitude
-      return bScore - aScore
-    })
-    for (const v of sorted) {
+    const addUnique = (arr: Variant3D[], limit: number) => {
+      for (const v of arr) {
+        if (!seen.has(v.aa_change)) {
+          labelVars.push(v)
+          seen.add(v.aa_change)
+        }
+        if (labelVars.length >= limit) break
+      }
+    }
+    if (data.metrics?.has_opposing_pockets && isQuantitative) {
+      const negs = [...inPockVars, ...oppExtra].filter((v) => v.direction < 0).sort((a, b) => scoreVar(b) - scoreVar(a))
+      const poss = [...inPockVars, ...oppExtra].filter((v) => v.direction > 0).sort((a, b) => scoreVar(b) - scoreVar(a))
+      addUnique(negs, 2)
+      addUnique(poss, 4)
+    } else {
+      const sorted = [...inPockVars].sort((a, b) => scoreVar(b) - scoreVar(a))
+      addUnique(sorted, 4)
+    }
+    const topDrivingVars: Variant3D[] = [...labelVars]
+    const allCand = [...inPockVars, ...oppExtra].sort((a, b) => scoreVar(b) - scoreVar(a))
+    for (const v of allCand) {
       if (!seen.has(v.aa_change)) {
-        labelVars.push(v)
+        topDrivingVars.push(v)
         seen.add(v.aa_change)
       }
-      if (labelVars.length >= 3) break
+      if (topDrivingVars.length >= 6) break
     }
     const labelSet = new Set(labelVars)
-    return { sm, topPocket, topLiningSet, activeSet, pCenter, labelSet }
-  }, [data])
+    return { sm, topPocket, topLiningSet, activeSet, pCenter, labelSet, topDrivingVars }
+  }, [data, isQuantitative])
 
   // Render HiDPI Z-sorted 3D projection
   useEffect(() => {
@@ -429,38 +452,44 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
     items.sort((a, b) => a.z - b.z)
     for (let i = 0; i < items.length; i++) items[i].draw()
 
-    // 5. Crisp floating labels for top 3 pocket alleles (drawn cleanly on top, anti-collided)
+    // 5. Crisp floating labels for top 4 driving mutations (counts or sBGMR beta + Z, anti-collided)
     if (showLabels && labelAnchors.length > 0) {
-      const placedY: number[] = []
+      const placedLeftY: number[] = []
+      const placedRightY: number[] = []
       ctx.font = '700 10.5px "JetBrains Mono", ui-monospace, monospace'
       for (const la of labelAnchors) {
-        const shortTxt = isQuantitative && la.v.beta !== undefined
-          ? `${la.v.aa_change} (${la.v.beta >= 0 ? '+' : ''}${la.v.beta.toFixed(2)} SD)`
-          : la.v.y !== undefined && la.v.c !== undefined
-            ? `${la.v.aa_change} (${la.v.y}:${la.v.c})`
-            : la.v.aa_change
+        let shortTxt = la.v.aa_change
+        if (isQuantitative && la.v.beta !== undefined) {
+          const zSigned = (la.v.direction >= 0 ? '+' : '−') + la.v.magnitude.toFixed(1)
+          const bSigned = (la.v.beta >= 0 ? '+' : '−') + Math.abs(la.v.beta).toFixed(2)
+          shortTxt = `${la.v.aa_change} · β=${bSigned} SD (Z=${zSigned})`
+        } else if (la.v.y !== undefined && la.v.c !== undefined) {
+          shortTxt = `${la.v.aa_change} · ${la.v.y}:${la.v.c} (case:ctrl)`
+        }
         const tw = ctx.measureText(shortTxt).width + 12
         const th = 20
         const onRight = la.sx >= cssW * 0.5
-        let lx = onRight ? Math.min(cssW - tw - 10, la.sx + 20) : Math.max(10, la.sx - tw - 20)
-        let ly = Math.max(18, Math.min(cssH - 70, la.sy - 10))
-        for (const py of placedY) {
+        const bucket = onRight ? placedRightY : placedLeftY
+        let lx = onRight ? Math.min(cssW - tw - 10, la.sx + 18) : Math.max(10, la.sx - tw - 18)
+        let ly = Math.max(16, Math.min(cssH - 72, la.sy - 10))
+        for (const py of bucket) {
           if (Math.abs(ly - py) < 24) ly = py + (ly >= py ? 25 : -25)
         }
-        placedY.push(ly)
+        ly = Math.max(14, Math.min(cssH - 72, ly))
+        bucket.push(ly)
 
         // Leader line
         ctx.beginPath()
         ctx.moveTo(la.sx, la.sy)
         ctx.lineTo(onRight ? lx : lx + tw, ly + th * 0.5)
         ctx.strokeStyle = la.col
-        ctx.lineWidth = 1.15
+        ctx.lineWidth = 1.25
         ctx.stroke()
 
         // Pill background
-        ctx.fillStyle = 'rgba(6, 10, 20, 0.90)'
+        ctx.fillStyle = 'rgba(6, 10, 20, 0.92)'
         ctx.strokeStyle = la.col
-        ctx.lineWidth = 1.1
+        ctx.lineWidth = 1.15
         ctx.beginPath()
         ctx.roundRect(lx, ly, tw, th, 6)
         ctx.fill()
@@ -651,6 +680,49 @@ export const Protein3DViewer: React.FC<Protein3DViewerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Driving Pocket Mutations Roster Strip */}
+      {geom && geom.topDrivingVars.length > 0 && (
+        <div className="border-t border-slate-800/80 bg-[#080e1d] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
+            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-teal-400">
+              Top Mutations Driving 3D Signal ({isQuantitative ? 'sBGMR Effect β in SD & Z' : 'sBBMR Case : Control Counts'})
+            </span>
+            {geom.topPocket && geom.topPocket.vol_A3 > 0 && (
+              <span className="font-mono text-[10.5px] text-slate-400">
+                Cavity: {Math.round(geom.topPocket.vol_A3).toLocaleString()} Å³ (~{(2 * Math.cbrt((3 * geom.topPocket.vol_A3) / (4 * Math.PI))).toFixed(1)} Å diam.)
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {geom.topDrivingVars.map((v, idx) => {
+              const isPos = v.direction >= 0
+              const chipTone = isQuantitative
+                ? isPos
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                  : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                : isPos
+                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                  : 'border-sky-500/40 bg-sky-500/10 text-sky-200'
+              const statText = isQuantitative && v.beta !== undefined
+                ? `β=${v.beta >= 0 ? '+' : '−'}${Math.abs(v.beta).toFixed(2)} SD (Z=${v.direction >= 0 ? '+' : '−'}${v.magnitude.toFixed(1)})`
+                : v.y !== undefined && v.c !== undefined
+                  ? `${v.y} cases : ${v.c} ctrls`
+                  : v.label
+              return (
+                <div
+                  key={`${v.aa_change}-${idx}`}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] ${chipTone}`}
+                >
+                  <span className="font-bold text-white shrink-0">p.{v.aa_change}</span>
+                  <span className="truncate text-[10.5px]">{statText}</span>
+                  <span className="text-[9.5px] opacity-75 shrink-0">AM {v.am.toFixed(2)}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

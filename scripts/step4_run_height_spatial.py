@@ -109,21 +109,27 @@ def main():
     print("\n=== [Height] Running Full-Exome 3D Coordinate-Permutation Null Audit ===", flush=True)
     g_perm, _, _ = run_spatial_bgmr(df, pocket_cache=pocket_cache, n_workers=8, min_variants=25, permute_3d=True, perm_seed=5026)
     p3d = g_perm[g_perm["n_spatial_candidates"] >= 1]
+    lovo_ok = (p3d["log10_BF_spatial_cond"] >= 2.0) & (p3d["top_pocket_BF_lovo"].fillna(-99.0) >= 1.5)
     perm_sum = {
         "n_genes_3d_permuted": int(len(p3d)),
         "perm_med_BF_spatial_pocket": round(float(p3d["log10_BF_spatial_pocket"].median()), 4),
         "perm_p99_BF_spatial_pocket": round(float(p3d["log10_BF_spatial_pocket"].quantile(0.99)), 4),
+        "perm_p99_BF_spatial_cond": round(float(p3d["log10_BF_spatial_cond"].quantile(0.99)), 4),
+        "perm_max_BF_spatial_cond": round(float(p3d["log10_BF_spatial_cond"].max()), 4),
         "perm_n_spatial_pocket_ge2": int((p3d["log10_BF_spatial_pocket"] >= 2.0).sum()),
         "perm_n_spatial_cond_ge2": int((p3d["log10_BF_spatial_cond"] >= 2.0).sum()),
+        "perm_n_spatial_cond_ge2_lovo15": int(lovo_ok.sum()),
         "perm_n_global_pock_sev_cond_ge2": int((p3d["log10_BF_global_pocket_sev_cond"] >= 2.0).sum()),
         "perm_n_spatial_GP_ge2": int((p3d["log10_BF_spatial_GP"] >= 2.0).sum()),
         "perm_fpr_spatial_pocket_ge2": round(float((p3d["log10_BF_spatial_pocket"] >= 2.0).mean()), 6),
         "perm_fpr_spatial_cond_ge2": round(float((p3d["log10_BF_spatial_cond"] >= 2.0).mean()), 6),
+        "perm_fpr_spatial_cond_ge2_lovo15": round(float(lovo_ok.mean()), 6),
         "perm_fpr_global_pock_sev_cond_ge2": round(float((p3d["log10_BF_global_pocket_sev_cond"] >= 2.0).mean()), 6),
     }
     print(f"[Height Perm Null] {json.dumps(perm_sum)}", flush=True)
     g_perm[[
-        "gene_id", "gene_name", "n_variants", "log10_BF_spatial_pocket", "log10_BF_spatial_cond",
+        "gene_id", "gene_name", "n_variants", "tau_re_gene", "log10_BF_nonspatial",
+        "log10_BF_spatial_pocket", "log10_BF_spatial_cond", "top_pocket_BF_lovo",
         "log10_BF_global_pocket_sev", "log10_BF_global_pocket_sev_cond", "log10_BF_spatial_GP", "log10_BF_unified_3D"
     ]].to_csv(
         f"{OUT_DIR}/height_sbgmr_perm_null.tsv.gz", sep="\t", index=False, compression="gzip"

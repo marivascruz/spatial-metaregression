@@ -186,12 +186,12 @@ const TRAIT_META: Record<
   height: {
     label: 'Standing Height',
     short: 'Height (826k WES)',
-    cohort: '826,066 exomes • 11.92M LD-pruned coding variants (53.9 s)',
-    engine: 'sBGMR (Exact Closed-Form Gaussian)',
+    cohort: '826,066 exomes • 11.92M LD-pruned coding variants (50.5 s)',
+    engine: 'sBGMR-RE (Random-Effects Closed-Form Gaussian)',
     accent: 'text-emerald-300',
     pillBg: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
     summary:
-      'Rescues 72 height genes (42 LOVO ≥ 1.5) led by sildenafil-targeted PDE5A (+1.34 → +9.39 cond, LoF increases stature), PCSK5 (LOVO +9.98), PTCH1, and Sotos NSD1 — and maps 45 opposing-polarity pocket genes headed by FGFR3 (+56.1 3D gain).',
+      'Random-effects sBGMR-RE (Perm FPR = 0.0002) rescues 17–22 height genes led by #1 exome conditional gain PCSK5 (2,056 Å³, 15.8 Å Ø, LOVO +8.71), ASH1L, LOX, UHRF1, NOG, DOT1L, and PTCH1 — and resolves 10 opposing-polarity landscapes headed by PTPN11 (LOVO +15.31), vosoritide target NPR2 (LOVO +11.03), and FBN1, alongside FGFR3.',
   },
 }
 
@@ -201,42 +201,42 @@ const FIGURES = [
     file: './figures/fig1_atlas_and_validation.png',
     title: 'Figure 1 • AlphaFold v6 Proteome Pocket Atlas & UniProt 200-Protein Validation',
     caption:
-      '163,171 geometric cavities across 21,686 AlphaFold v6 structures (92,636 prime druggable D ≥ 0.70) achieving 96.6% recall within 6 Å and 85.2% exact pocket-lining recall on 2,375 curated UniProt active/binding sites (AUROC = 0.768).',
+      '163,171 geometric cavities across 21,686 AlphaFold v6 structures (92,636 prime druggable D ≥ 0.70; median 192 Å³ = 7.2 Å linear diameter) achieving 96.6% recall within 6 Å and 85.2% exact pocket-lining recall on 2,375 curated UniProt active/binding sites (AUROC = 0.768).',
   },
   {
     id: 'fig2',
     file: './figures/fig2_calibration_and_perm_null.png',
     title: 'Figure 2 • Exome-Wide Calibration, 3D Permutation Null & LOVO Convergence',
     caption:
-      'Flat length-invariant conditional 3D calibration across all four cohorts, zero giant-gene false positives (TTN < 0), 0.0000 conditional permutation FPR across 51,711 case-control pairs, and multi-allele LOVO separation.',
+      'Flat length-invariant conditional 3D calibration across all four cohorts, zero giant-gene false positives (TTN < 0), 0.0000 conditional permutation FPR across 51,711 case-control pairs, 0.0002 (4/18,912, max +2.76) under random-effects sBGMR-RE in Standing Height, and multi-allele LOVO separation.',
   },
   {
     id: 'fig3',
     file: './figures/fig3_bipolar_spatial_discoveries.png',
-    title: 'Figure 3 • Bipolar Disorder (BipEx v2) 3D Discoveries & Druggable Pocket Gallery',
+    title: 'Figure 3 • Bipolar Disorder (BipEx v2) 3D Discoveries & Driving-Mutation Pockets',
     caption:
-      'Top 6 exome-wide Pocket×AM hits are all canonical synaptic/AIS/Ca²⁺/metalloprotease loci, with real 3D AlphaFold renders of rescued SPTBN4 (1,400 Å³), SHANK1 (1,016 Å³, 191-aa convergence), and rescued ADAM10 (Zn²⁺ active site).',
+      'Top 6 exome-wide Pocket×AM hits are all canonical synaptic/AIS/Ca²⁺/metalloprotease loci, with 3D AlphaFold renders labeled with driving case:control counts and pocket diameters for SPTBN4 (1,400 Å³, 13.9 Å Ø), SHANK1 (1,016 Å³, 12.5 Å Ø, 191-aa convergence), and ADAM10 (Zn²⁺ active site).',
   },
   {
     id: 'fig4',
     file: './figures/fig4_epilepsy_and_ibd_spatial.png',
     title: 'Figure 4 • Epilepsy (Epi25) & Inflammatory Bowel Disease 3D Pocket Rescues',
     caption:
-      'Rescuing 7 ClinGen Mendelian epilepsy genes (GRIN1 1,496 Å³ Gly688/732) plus novel white-space K48 DUB MINDY2 (Cys266/His448), alongside IBD rescues SEL1L (Paneth ERAD), WDR81, AGMAT, CYP3A5 heme, and canonical NOD2 ADP.',
+      'Rescuing 7 ClinGen Mendelian epilepsy genes (GRIN1 1,496 Å³, 14.2 Å Ø Gly688/516) plus novel white-space K48 DUB MINDY2 (472 Å³, 9.7 Å Ø, Cys266/His448), alongside IBD rescues SEL1L (Paneth ERAD), WDR81, AGMAT, CYP3A5 heme, and canonical NOD2 ADP (2,008 Å³, 15.7 Å Ø).',
   },
   {
     id: 'fig5',
     file: './figures/fig5_standing_height_sbgmr.png',
-    title: 'Figure 5 • Standing Height Exact Closed-Form sBGMR & Opposing-Polarity Pockets',
+    title: 'Figure 5 • Standing Height Random-Effects sBGMR-RE & Opposing-Polarity Pockets',
     caption:
-      '72 rescued height genes led by sildenafil-targeted PDE5A (1,072 Å³ Zn²⁺ cavity where LoF increases stature, +9.39 cond) and PCSK5 (LOVO +9.98), plus 45 opposing-polarity pocket landscapes headed by FGFR3 (+56.12 3D gain).',
+      '17 primary (22 total) rescued height genes led by #1 exome conditional gain PCSK5 (2,056 Å³, 15.8 Å Ø, +4.29 cond, LOVO +8.71) and 10 opposing-polarity pocket landscapes led by PTPN11 (LOVO +15.31) and vosoritide target NPR2 (784 Å³, 11.4 Å Ø, LOVO +11.03), with driving β (SD) & Z callouts.',
   },
   {
     id: 'fig6',
     file: './figures/fig6_binder_opportunity_atlas.png',
     title: 'Figure 6 • Cross-Trait Small-Molecule Binder & White-Space Druggable Pocket Atlas',
     caption:
-      'Integrated UniProt, DrugBank, and ChEMBL tractability map across 210 unique spotlight genes distinguishing 12 approved repurposing targets, 43 clinical/probe targets, and 92–93 unliganded white-space prime druggable pockets.',
+      'Integrated UniProt, DrugBank, and ChEMBL tractability map across 206 unique spotlight genes distinguishing 10 approved repurposing targets, 41 clinical/probe targets, and 87 unliganded white-space prime druggable pockets.',
   },
 ]
 
@@ -524,7 +524,7 @@ export default function App() {
             </div>
             <div className="rounded-2xl border border-slate-800 bg-[#0b1120]/90 p-4">
               <div className="font-mono text-[11px] uppercase tracking-wider text-amber-400">Binder Opportunities</div>
-              <div className="mt-1 text-2xl font-extrabold text-white">92 White-Space</div>
+              <div className="mt-1 text-2xl font-extrabold text-white">87 White-Space</div>
               <div className="mt-0.5 text-xs text-slate-400">
                 Unliganded prime pockets + 12 approved drugs &amp; 43 clinical/probe targets
               </div>
@@ -716,10 +716,12 @@ export default function App() {
                     </div>
                   </div>
                   <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-2">
-                    <div className="text-[10px] text-slate-400">Cavity Volume</div>
+                    <div className="text-[10px] text-slate-400">Cavity Vol (Eq. Ø)</div>
                     <div className="font-bold text-white">
                       {selectedMeta.metrics.top_pocket_vol_A3 > 0
-                        ? `${Math.round(selectedMeta.metrics.top_pocket_vol_A3).toLocaleString()} Å³`
+                        ? `${Math.round(selectedMeta.metrics.top_pocket_vol_A3).toLocaleString()} Å³ (${(
+                            2 * Math.cbrt((3 * selectedMeta.metrics.top_pocket_vol_A3) / (4 * Math.PI))
+                          ).toFixed(1)} Å)`
                         : '3D Patch'}
                     </div>
                   </div>
@@ -872,23 +874,24 @@ export default function App() {
 
           <div className="rounded-2xl border border-emerald-500/30 bg-[#0b1120] p-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-emerald-300">Quantitative Traits (Exact Closed-Form sBGMR)</h3>
+              <h3 className="text-sm font-bold text-emerald-300">Quantitative Traits (Random-Effects sBGMR-RE)</h3>
               <span className="font-mono text-[11px] text-slate-400">Standing Height (826k WES)</span>
             </div>
             <div className="mt-3 overflow-x-auto text-slate-100">
               <MathTex
                 display
-                tex="\hat{\beta}_i \mid \mathbf{x}_i, \psi_{i,k} \sim \mathcal{N}\!\left(\mu_0 + \alpha_g + \mathbf{x}_i^\top\boldsymbol{\beta}_g + \gamma_k\,\psi_{i,k},\;\hat{\lambda}\,\mathrm{SE}_i^2\right)"
+                tex="\tilde{\beta}_i \mid \mathbf{x}_i, \psi_{i,k} \sim \mathcal{N}\!\left(\mu_0 + \alpha_g + \mathbf{x}_i^\top\boldsymbol{\beta}_g + \gamma_k\,\psi_{i,k},\;\hat{\lambda}\,\mathrm{SE}_i^2 + \hat{\tau}_{\mathrm{var},g}^2\right)"
               />
               <MathTex
                 display
-                tex="\ln\mathrm{BF}_k = \frac{1}{2}\left[\mathbf{b}_k^\top \mathbf{H}_k^{-1}\mathbf{b}_k - \ln\left|\mathbf{I} + \mathbf{\Sigma}_0\mathbf{X}_k^\top\mathbf{W}\mathbf{X}_k\right|\right]"
+                tex="\ln\mathrm{BF}_k = \frac{1}{2}\left[\mathbf{b}_k^\top \mathbf{H}_k^{-1}\mathbf{b}_k - \ln\left|\mathbf{I} + \mathbf{\Sigma}_0\mathbf{X}_k^\top\mathbf{W}_{\mathrm{RE}}\mathbf{X}_k\right|\right]"
               />
             </div>
             <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Exact conjugate Woodbury marginal likelihood requires zero iterative optimization — scanning all
-              19,009 autosomal genes and 11.92M LD-pruned coding sites in 53.9 seconds while resolving 45
-              opposing-polarity pocket architectures.
+              Exact closed-form DerSimonian–Laird random-effects variance (τ²<sub>var,g</sub>) plus standardized
+              residual Winsorization (|z<sub>RE</sub>| ≤ 3.5) scans 19,009 autosomal genes and 11.92M LD-pruned coding
+              sites in 50.5 s at 0.0002 permutation FPR (4/18,912) while resolving 10 opposing-polarity pocket
+              architectures.
             </p>
           </div>
         </div>
@@ -922,7 +925,7 @@ export default function App() {
                   ['Bipolar Disorder (BipEx v2)', 'sBBMR', '6,657,621', '17,869', '−0.038', '0 / 291', '0 / 17,869', '0.0000', '18', '5'],
                   ['Epilepsy (Epi25 EPI/DEE/GGE/NAFE)', 'sBBMR', '2,903,177*', '16,933*', '−0.020', '0 / 24*', '0 / 16,933', '0.0000', '25 (29†)', '7 (9†)'],
                   ['IBD (Combined / CD / UC)', 'sBBMR', '3,237,947*', '16,909*', '−0.049', '0 / 35*', '0 / 16,909', '0.0000', '26', '6'],
-                  ['Standing Height (826k WES)', 'sBGMR', '11,917,677', '18,912', '−0.269', 'TTN −0.26', '5 / 18.6k‡', '0.0003', '72', '42'],
+                  ['Standing Height (826k WES)', 'sBGMR-RE', '11,917,677', '18,912', '−0.286', 'TTN −0.32', '4 / 18,912‡', '0.0002', '17 (22)', '10 (12)'],
                 ].map((row) => (
                   <tr key={row[0]} className="hover:bg-slate-900/50">
                     <td className="px-4 py-3 font-sans font-semibold text-white">{row[0]}</td>
@@ -941,7 +944,7 @@ export default function App() {
             </table>
           </div>
           <div className="border-t border-slate-800 px-5 py-2.5 text-[11px] text-slate-400">
-            *Flagship combined group counts shown (0 giant FPs across every subtype). †AF ≤ 10⁻³ sensitivity. ‡Excludes 21 giant-Z (Z &gt; 10) known height loci whose single site persists under permutation (eliminated by LOVO).
+            *Flagship combined group counts shown (0 giant FPs across every subtype). †AF ≤ 10⁻³ sensitivity. ‡Full-exome 3D coordinate permutation under calibrated random-effects sBGMR-RE (99th percentile +0.47, max +2.76 across all 18,912 genes).
           </div>
         </div>
       </section>
@@ -1118,7 +1121,7 @@ export default function App() {
           Translational Drug Discovery Roadmap
         </div>
         <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-          Small-Molecule Binder Opportunities Across 210 Unique Spotlight Genes
+          Small-Molecule Binder Opportunities Across 206 Unique Spotlight Genes
         </h2>
 
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -1127,7 +1130,7 @@ export default function App() {
               <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
                 Tier 1 • Precision Repurposing
               </span>
-              <span className="font-mono text-xl font-extrabold text-emerald-300">12</span>
+              <span className="font-mono text-xl font-extrabold text-emerald-300">10</span>
             </div>
             <h3 className="mt-3 text-base font-bold text-white">Approved Drug Targets</h3>
             <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
@@ -1136,12 +1139,12 @@ export default function App() {
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
               {[
-                ['height', 'PDE5A', 'Sildenafil'],
+                ['height', 'NPR2', 'Vosoritide'],
+                ['height', 'FGFR3', 'Erdafitinib'],
                 ['bipolar', 'HPD', 'Nitisinone'],
                 ['epilepsy', 'GRIN1', 'Acamprosate'],
                 ['epilepsy', 'SLC6A1', 'Tiagabine'],
                 ['ibd', 'NOD2', 'Mifamurtide'],
-                ['height', 'NPR2', 'Vosoritide'],
               ].map(([tr, gn, dr]) => (
                 <button
                   key={gn}
@@ -1159,7 +1162,7 @@ export default function App() {
               <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">
                 Tier 2 • Chemical Probes
               </span>
-              <span className="font-mono text-xl font-extrabold text-amber-300">43</span>
+              <span className="font-mono text-xl font-extrabold text-amber-300">41</span>
             </div>
             <h3 className="mt-3 text-base font-bold text-white">Clinical &amp; Potent ChEMBL Scaffolds</h3>
             <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
@@ -1173,7 +1176,7 @@ export default function App() {
                 ['epilepsy', 'KCNT1', 'Quinidine'],
                 ['ibd', 'SF3B1', 'H3B-8800'],
                 ['height', 'PTPN11', 'SHP099'],
-                ['height', 'EZH1', 'Tazemetostat'],
+                ['height', 'DOT1L', 'Pinometostat'],
               ].map(([tr, gn, dr]) => (
                 <button
                   key={gn}
@@ -1191,7 +1194,7 @@ export default function App() {
               <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-teal-300">
                 Tier 3 • First-in-Class Binders
               </span>
-              <span className="font-mono text-xl font-extrabold text-teal-300">92–93</span>
+              <span className="font-mono text-xl font-extrabold text-teal-300">87</span>
             </div>
             <h3 className="mt-3 text-base font-bold text-white">Unliganded White-Space Prime Pockets</h3>
             <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
@@ -1200,12 +1203,12 @@ export default function App() {
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
               {[
-                ['bipolar', 'SPTBN4', '1,400 Å³'],
-                ['bipolar', 'SHANK1', '1,016 Å³'],
-                ['epilepsy', 'MINDY2', 'Cys266'],
-                ['epilepsy', 'STXBP1', '1,712 Å³'],
+                ['bipolar', 'SPTBN4', '1,400 Å³ (13.9 Å Ø)'],
+                ['bipolar', 'SHANK1', '1,016 Å³ (12.5 Å Ø)'],
+                ['epilepsy', 'MINDY2', 'Cys266 (9.7 Å Ø)'],
+                ['epilepsy', 'STXBP1', '1,712 Å³ (14.8 Å Ø)'],
                 ['ibd', 'PLCG1', 'His335/380'],
-                ['height', 'PTCH1', '6,360 Å³'],
+                ['height', 'UHRF1', '728 Å³ (11.1 Å Ø)'],
               ].map(([tr, gn, dr]) => (
                 <button
                   key={gn}

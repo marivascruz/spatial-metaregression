@@ -107,6 +107,19 @@ def _pick_auto_basis(domain_pts: np.ndarray, pocket_center: np.ndarray, yaw_nudg
     return Rp @ Ry @ R
 
 
+def _eq_diam_ang(vol_a3: float) -> float:
+    """Equivalent spherical diameter (in Å) for a 3D pocket volume in Å³."""
+    if not vol_a3 or vol_a3 <= 0:
+        return 0.0
+    return 2.0 * ((3.0 * float(vol_a3)) / (4.0 * math.pi)) ** (1.0 / 3.0)
+
+
+def _fmt_vol_diam(vol_a3: float) -> str:
+    if not vol_a3 or vol_a3 <= 0:
+        return "3D Patch"
+    return f"{int(round(vol_a3)):,} Å³, {_eq_diam_ang(vol_a3):.1f} Å Ø"
+
+
 def render_3d_panel_clear(
     ax,
     struct_key: str,
@@ -120,7 +133,7 @@ def render_3d_panel_clear(
     yaw_nudge: float = 0.25,
     pitch_nudge: float = 0.15,
     active_site_label: str = "",
-    max_var_labels: int = 2,
+    max_var_labels: int = 3,
 ):
     """
     Publication-grade, crystal-clear 3D AlphaFold pocket panel on a bright studio canvas:
@@ -129,7 +142,8 @@ def render_3d_panel_clear(
       - Smooth two-pass cartoon-style ribbon (pale slate folded core, rich emerald-teal pocket lining)
       - Soft translucent 3D cavity surface + dashed contour
       - Bold 3D-shaded variant spheres with specular highlights + gold UniProt active-site stars
-      - Crisp non-overlapping callout labels for key pocket alleles & catalytic sites
+      - Crisp non-overlapping callout pills showing exact driving mutations + counts (case:ctrl) or sBGMR beta/Z
+      - Two-line bottom card listing top driving mutations roster + pocket volume & equivalent diameter (Å Ø)
     """
     p = f"{STRUCT_DIR}/{struct_key}.json"
     with open(p) as f:
@@ -138,7 +152,7 @@ def render_3d_panel_clear(
     # Bright studio pearl-slate background (matches white journal figure aesthetic cleanly!)
     ax.set_facecolor("#F8FAFC")
     ax.set_xlim(-1.12, 1.12)
-    ax.set_ylim(-1.18, 1.24)
+    ax.set_ylim(-1.26, 1.24)
     ax.set_xticks([])
     ax.set_yticks([])
     for sp_name, sp in ax.spines.items():
@@ -165,7 +179,6 @@ def render_3d_panel_clear(
     # Determine local pocket domain framing
     dists_to_p = np.linalg.norm(coords - p_center[None, :], axis=1)
     if show_opposing_tall:
-        # Frame both the activating short hotspot AND the tall LoF domain cleanly
         tall_vs = [v for v in st.get("variants", []) if v.get("direction", 0) > 0 and v.get("magnitude", 0) >= 2.0][:6]
         if tall_vs:
             tall_c = np.mean([v["coord"] for v in tall_vs], axis=0)
@@ -181,7 +194,7 @@ def render_3d_panel_clear(
         if int(in_view.sum()) < 45:
             in_view = folded & (dists_to_p <= pocket_zoom_radius * 1.6)
         frame_center = p_center
-        zoom_badge = f"{int(pocket_zoom_radius)} Å zoom"
+        zoom_badge = f"View ±{int(pocket_zoom_radius)} Å"
     else:
         in_view = folded
         frame_center = 0.55 * p_center + 0.45 * np.mean(coords[folded], axis=0)
@@ -359,26 +372,31 @@ def render_3d_panel_clear(
                 break
 
     # Pre-defined clean perimeter anchor slots so callout pills NEVER collide
-    slots = [(-0.98, 0.56, "left"), (0.98, 0.56, "right"), (-0.98, -0.68, "left"), (0.98, -0.68, "right")]
+    slots = [(-1.00, 0.58, "left"), (1.00, 0.58, "right"), (-1.00, -0.58, "left"), (1.00, -0.58, "right")]
     used_slots = set()
     for v, vx, vy, col_edge in chosen:
-        # Pick closest unused corner slot
+        rem_slots = [si for si in range(len(slots)) if si not in used_slots]
+        if not rem_slots:
+            break
         best_s = min(
-            [si for si in range(len(slots)) if si not in used_slots],
+            rem_slots,
             key=lambda si: math.hypot(slots[si][0] - vx, slots[si][1] - vy),
         )
         used_slots.add(best_s)
         tx, ty, ha = slots[best_s]
         if is_quant:
-            short_lbl = f"{v['aa_change']} ({v['beta']:+.2f} SD)"
+            z_s = f"{'+' if v.get('direction', 1) >= 0 else '−'}{float(v.get('magnitude', 0)):.1f}"
+            b_val = float(v.get("beta", 0.0))
+            b_s = f"{'+' if b_val >= 0 else '−'}{abs(b_val):.2f}"
+            short_lbl = f"{v['aa_change']} ({b_s} SD, Z={z_s})" if not compact else f"{v['aa_change']} ({b_s} SD)"
         else:
-            short_lbl = f"{v['aa_change']} ({v['y']}:{v['c']})"
+            short_lbl = f"{v['aa_change']} ({v['y']}c:{v['c']}u)"
         ax.annotate(
             short_lbl,
             xy=(vx, vy), xytext=(tx, ty),
             ha=ha, va="center",
-            fontsize=(6.5 if compact else 7.1), fontweight="bold", family="monospace", color=col_edge,
-            bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor=col_edge, lw=0.85, alpha=0.95),
+            fontsize=(6.0 if compact else (6.1 if is_quant else 6.7)), fontweight="bold", family="monospace", color=col_edge,
+            bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor=col_edge, lw=0.88, alpha=0.96),
             arrowprops=dict(arrowstyle="-", color=col_edge, lw=0.85, shrinkA=2, shrinkB=4),
             zorder=8.5,
         )
@@ -394,36 +412,60 @@ def render_3d_panel_clear(
                 f"★ {active_site_label}",
                 xy=(ax_x, ax_y), xytext=(tx, ty),
                 ha=ha, va="center",
-                fontsize=(6.4 if compact else 7.0), fontweight="bold", color="#92400E",
-                bbox=dict(boxstyle="round,pad=0.22", facecolor="#FEF3C7", edgecolor="#D97706", lw=0.85, alpha=0.96),
-                arrowprops=dict(arrowstyle="-", color="#D97706", lw=0.85, shrinkA=2, shrinkB=4),
+                fontsize=(6.1 if compact else 6.8), fontweight="bold", color="#92400E",
+                bbox=dict(boxstyle="round,pad=0.20", facecolor="#FEF3C7", edgecolor="#D97706", lw=0.88, alpha=0.96),
+                arrowprops=dict(arrowstyle="-", color="#D97706", lw=0.88, shrinkA=2, shrinkB=4),
                 zorder=8.6,
             )
 
-    # 6. Clean Header Strip & Bottom Telemetry Bar (zero overlap!)
-    ax.text(-1.05, 1.17, title, color=NAVY, fontsize=(8.2 if compact else 9.0), fontweight="bold", va="top", ha="left", zorder=10)
-    ax.text(-1.05, 0.99, subtitle, color=TEAL, fontsize=(6.5 if compact else 7.2), fontweight="bold", family="monospace", va="top", ha="left", zorder=10)
+    # 6. Clean Header Strip & Two-Line Bottom Driving-Mutations + Telemetry Card (zero overlap!)
+    ax.text(-1.05, 1.17, title, color=NAVY, fontsize=(8.1 if compact else 8.9), fontweight="bold", va="top", ha="left", zorder=10)
+    ax.text(-1.05, 0.99, subtitle, color=TEAL, fontsize=(6.3 if compact else 7.1), fontweight="bold", family="monospace", va="top", ha="left", zorder=10)
     ax.text(1.05, 1.16, zoom_badge,
-            color=SLATE, fontsize=6.0, family="monospace", va="top", ha="right",
-            bbox=dict(boxstyle="round,pad=0.16", facecolor="#EFF6FF", edgecolor="#CBD5E1", lw=0.6), zorder=10)
+            color=SLATE, fontsize=5.8, family="monospace", va="top", ha="right",
+            bbox=dict(boxstyle="round,pad=0.15", facecolor="#EFF6FF", edgecolor="#CBD5E1", lw=0.6), zorder=10)
 
-    # Crisp bottom metrics bar
-    ax.add_patch(FancyBboxPatch((-1.10, -1.16), 2.20, 0.22, boxstyle="square,pad=0",
+    # Build top-3 driving-mutations roster line directly from pocket alleles
+    driver_pool = []
+    seen_dr = set()
+    src_pool = (chosen + [c for c in labeled_candidates if c not in chosen])
+    for c_item in src_pool:
+        vv = c_item[0]
+        aa = vv["aa_change"]
+        if aa not in seen_dr:
+            seen_dr.add(aa)
+            if is_quant:
+                bv = float(vv.get("beta", 0.0))
+                bs = f"{'+' if bv >= 0 else '−'}{abs(bv):.2f}"
+                driver_pool.append(f"{aa} {bs}SD")
+            else:
+                driver_pool.append(f"{aa} {vv['y']}:{vv['c']}")
+        if len(driver_pool) >= (2 if compact else 3):
+            break
+    prefix = "β(SD): " if is_quant else "c:u: "
+    drv_line = (prefix + " · ".join(driver_pool)) if driver_pool else ""
+
+    # Crisp two-line bottom card
+    ax.add_patch(FancyBboxPatch((-1.10, -1.25), 2.20, 0.42, boxstyle="square,pad=0",
                                 facecolor="#F1F5F9", edgecolor="none", zorder=9))
-    ax.plot([-1.12, 1.12], [-0.94, -0.94], color="#CBD5E1", lw=0.75, zorder=9.2)
+    ax.plot([-1.12, 1.12], [-0.83, -0.83], color="#CBD5E1", lw=0.75, zorder=9.2)
     m = st.get("metrics", {})
-    vol_v = m.get("top_pocket_vol_A3", 0)
+    vol_v = float(m.get("top_pocket_vol_A3", 0) or 0)
     d_v = float(m.get("top_pocket_druggability", 0) or 0)
-    geo = f"D={d_v:.2f} ({int(vol_v):,} Å³)" if vol_v and vol_v > 0 else (f"D={d_v:.2f} (3D Patch)" if d_v >= 0.25 else "TM/Helix Hotspot")
+    geo = f"D={d_v:.2f} ({_fmt_vol_diam(vol_v)})" if vol_v > 0 else (f"D={d_v:.2f} (3D Patch)" if d_v >= 0.25 else "TM/Helix Hotspot")
     lv = m.get("top_pocket_BF_lovo")
-    lv_s = f"LOVO {lv:+.2f}" if lv is not None else f"GP {m.get('log10_BF_spatial_GP', 0):+.2f}"
+    lv_s = f"LOVO {lv:+.2f}" if (lv is not None and np.isfinite(lv)) else f"GP {m.get('log10_BF_spatial_GP', 0):+.2f}"
+    if drv_line:
+        ax.text(0.0, -0.94, drv_line, color="#0F2942", fontsize=(5.8 if compact else 6.4), fontweight="bold",
+                family="monospace", va="center", ha="center", zorder=10)
     if compact:
-        foot = f"Non-sp {m.get('log10_BF_nonspatial', 0):+.1f} | D={d_v:.2f} | {lv_s}"
-        f_fs = 6.3
+        vol_s = f"{int(round(vol_v)):,}Å³({_eq_diam_ang(vol_v):.0f}ÅØ)" if vol_v > 0 else f"D={d_v:.2f}"
+        foot = f"NS {m.get('log10_BF_nonspatial', 0):+.1f} | {vol_s} | {lv_s}"
+        f_fs = 5.8
     else:
-        foot = f"Non-sp {m.get('log10_BF_nonspatial', 0):+.2f}  |  {geo}  |  {lv_s}"
-        f_fs = 6.9
-    ax.text(0.0, -1.05, foot, color="#1E293B", fontsize=f_fs, fontweight="bold", family="monospace",
+        foot = f"Non-sp {m.get('log10_BF_nonspatial', 0):+.2f} | {geo} | {lv_s}"
+        f_fs = 6.3
+    ax.text(0.0, -1.14, foot, color="#334155", fontsize=f_fs, fontweight="bold", family="monospace",
             va="center", ha="center", zorder=10)
 
 
@@ -431,18 +473,18 @@ def add_3d_legend_bar(fig, is_quant: bool = False):
     """Add an unmistakable, crystal-clear visual legend directly beneath the 3D structural panels."""
     if is_quant:
         handles = [
-            Line2D([0], [0], color="#0D9488", lw=3.2, label="Druggable 3D Pocket Lining & Cavity"),
+            Line2D([0], [0], color="#0D9488", lw=3.2, label="Druggable 3D Pocket Lining & Cavity (Å³ = vol., Ø = eq. diam.)"),
             Line2D([0], [0], color="#64748B", lw=2.2, alpha=0.65, label="Folded AlphaFold Ribbon (pLDDT ≥ 55)"),
-            Line2D([0], [0], marker="o", color="w", markerfacecolor="#10B981", markeredgecolor="#065F46", ms=7.5, label="Height-Increasing Allele (+SD)"),
-            Line2D([0], [0], marker="o", color="w", markerfacecolor="#EF4444", markeredgecolor="#7F1D1D", ms=7.5, label="Height-Decreasing Allele (−SD)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#10B981", markeredgecolor="#065F46", ms=7.5, label="Height-Increasing Allele (+β SD, Z)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#EF4444", markeredgecolor="#7F1D1D", ms=7.5, label="Height-Decreasing Allele (−β SD, Z)"),
             Line2D([0], [0], marker="*", color="w", markerfacecolor="#F59E0B", markeredgecolor="#78350F", ms=9.5, label="UniProt Active / Binding Site"),
             Line2D([0], [0], marker="o", color="w", markerfacecolor="#94A3B8", ms=5.0, alpha=0.6, label="Outside-Pocket Alleles"),
         ]
     else:
         handles = [
-            Line2D([0], [0], color="#0D9488", lw=3.2, label="Druggable 3D Pocket Lining & Cavity"),
+            Line2D([0], [0], color="#0D9488", lw=3.2, label="Druggable 3D Pocket Lining & Cavity (Å³ = vol., Ø = eq. diam.)"),
             Line2D([0], [0], color="#64748B", lw=2.2, alpha=0.65, label="Folded AlphaFold Ribbon (pLDDT ≥ 55)"),
-            Line2D([0], [0], marker="o", color="w", markerfacecolor="#EF4444", markeredgecolor="#7F1D1D", ms=7.5, label="Case-Enriched Pocket Allele (Risk +)"),
+            Line2D([0], [0], marker="o", color="w", markerfacecolor="#EF4444", markeredgecolor="#7F1D1D", ms=7.5, label="Case-Enriched Allele (c:u = cases:ctrls)"),
             Line2D([0], [0], marker="o", color="w", markerfacecolor="#2563EB", markeredgecolor="#1E3A8A", ms=7.5, label="Control-Enriched Allele (Protective −)"),
             Line2D([0], [0], marker="*", color="w", markerfacecolor="#F59E0B", markeredgecolor="#78350F", ms=9.5, label="UniProt Active / Binding Site"),
             Line2D([0], [0], marker="o", color="w", markerfacecolor="#94A3B8", ms=5.0, alpha=0.6, label="Outside-Pocket Alleles"),
@@ -504,7 +546,18 @@ def make_fig1():
     cb.ax.tick_params(labelsize=7.5)
     ax2.set_xlabel(r"$\log_{10}(\mathrm{Pocket\ Volume}\ [\mathrm{\AA}^3])$", fontsize=9.0, fontweight="bold")
     ax2.set_ylabel("Druggability Score ($D_k$)", fontsize=9.0, fontweight="bold")
-    ax2.set_title("Volume vs. Druggability (163,171 Cavities)", fontsize=9.6, fontweight="bold", color=NAVY, pad=9)
+    # Secondary top axis converting cubic volume (Å³) -> equivalent spherical linear diameter (Å)
+    ax2_top = ax2.twiny()
+    ax2_top.set_xlim(ax2.get_xlim())
+    diam_ticks = [6, 8, 10, 15, 20, 30]
+    vol_ticks = [math.log10((math.pi / 6.0) * (dm ** 3)) for dm in diam_ticks]
+    lo_x, hi_x = ax2.get_xlim()
+    valid_t = [(vt, f"{dm} Å") for vt, dm in zip(vol_ticks, diam_ticks) if lo_x <= vt <= hi_x]
+    ax2_top.set_xticks([t[0] for t in valid_t])
+    ax2_top.set_xticklabels([t[1] for t in valid_t], fontsize=7.5, color=TEAL, fontweight="bold")
+    ax2_top.set_xlabel("Equiv. Linear Diameter (Å)", fontsize=7.8, color=TEAL, fontweight="bold", labelpad=3)
+    ax2_top.spines["right"].set_visible(False)
+    ax2.set_title("Volume (Å³) & Diameter vs. Druggability", fontsize=9.3, fontweight="bold", color=NAVY, pad=26)
     panel_label(ax2, "b", -0.20, 1.10)
 
     ax3 = fig.add_subplot(gs[2])
@@ -584,10 +637,10 @@ def make_fig2():
     ax2 = fig.add_subplot(gs[1])
     clean_ax(ax2)
     for lbl, obs_df, perm_df, col in [
-        ("Bipolar Obs (cond)", bip, None, BLUE),
+        ("Bipolar Obs (sBBMR cond)", bip, None, BLUE),
         ("Bipolar 3D-Perm Null", None, bip_p, "#93C5FD"),
-        ("Height Obs (cond)", hgt, None, GREEN),
-        ("Height 3D-Perm Null", None, hgt_p, "#86EFAC"),
+        ("Height Obs (sBGMR-RE cond)", hgt, None, GREEN),
+        ("Height 3D-Perm Null (RE)", None, hgt_p, "#86EFAC"),
     ]:
         df = obs_df if obs_df is not None else perm_df
         sub_df = df[df["n_spatial_candidates"] >= 1] if "n_spatial_candidates" in df.columns else df
@@ -595,19 +648,25 @@ def make_fig2():
         n = len(vals)
         exp_x = -np.log10((np.arange(1, n + 1)) / (n + 1.0))
         ls = "-" if obs_df is not None else "--"
-        lw = 1.9 if obs_df is not None else 1.4
-        ax2.plot(exp_x, np.clip(vals, -0.8, 12.0), ls, lw=lw, color=col, label=lbl, zorder=4 if obs_df is not None else 3)
+        lw = 1.9 if obs_df is not None else 1.5
+        ax2.plot(exp_x, np.clip(vals, -0.8, 5.0), ls, lw=lw, color=col, label=lbl, zorder=4 if obs_df is not None else 3)
+    with open(f"{BASE}/results/height/height_spatial_summary.json") as f:
+        h_summ = json.load(f)
+    h_perm_n = int(h_summ["perm_null"]["perm_n_spatial_cond_ge2"])
+    h_perm_tot = int(h_summ["perm_null"]["n_genes_3d_permuted"])
+    h_perm_fpr = h_perm_n / max(h_perm_tot, 1)
     ax2.axhline(2.0, color=CORAL, ls="--", lw=1.0, alpha=0.7)
     ax2.set_xlim(0, 4.4)
-    ax2.set_ylim(-0.6, 12.5)
+    ax2.set_ylim(-0.6, 5.1)
     ax2.set_xlabel(r"Expected Tail Rank $-\log_{10}(\mathrm{rank}/N)$", fontsize=8.8, fontweight="bold")
-    ax2.set_ylabel(r"$\log_{10}\mathrm{BF}_{\mathrm{cond}}$ (capped at 12)", fontsize=8.8, fontweight="bold")
-    ax2.set_title("Observed vs. 3D Coordinate-Permutation Null", fontsize=9.8, fontweight="bold", color=NAVY, pad=8)
-    ax2.legend(loc="upper left", fontsize=7.3, frameon=True, facecolor="white")
-    ax2.text(0.04, 0.67, "Perm Cond FPR (≥2.0):\nBipolar:  0/17,869 (0.0000)\nEpilepsy: 0/16,933 (0.0000)\nIBD:      0/16,909 (0.0000)",
-             transform=ax2.transAxes, ha="left", va="top", fontsize=7.1, family="monospace", zorder=6,
-             bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#CBD5E1", alpha=0.96))
-    panel_label(ax2, "b", -0.15, 1.09)
+    ax2.set_ylabel(r"Conditional 3D $\log_{10}\mathrm{BF}_{\mathrm{cond}}$", fontsize=8.8, fontweight="bold")
+    ax2.set_title("Observed vs. 3D Coordinate-Permutation Null", fontsize=9.6, fontweight="bold", color=NAVY, pad=8)
+    ax2.legend(loc="upper left", fontsize=7.0, frameon=True, facecolor="white")
+    ax2.text(0.04, 0.62,
+             f"Perm Cond FPR (≥2.0):\nBipolar:  0/17,869 (0.0000)\nEpilepsy: 0/16,933 (0.0000)\nIBD:      0/16,909 (0.0000)\nHeight:   {h_perm_n}/{h_perm_tot:,} ({h_perm_fpr:.4f})",
+             transform=ax2.transAxes, ha="left", va="top", fontsize=6.9, family="monospace", zorder=6,
+             bbox=dict(boxstyle="round,pad=0.32", facecolor="white", edgecolor="#CBD5E1", alpha=0.96))
+    panel_label(ax2, "b", -0.19, 1.09)
 
     ax3 = fig.add_subplot(gs[2])
     clean_ax(ax3)
@@ -729,11 +788,11 @@ def make_fig3():
     ax2.set_title("Top 6 Exome Hits Are All Synaptic / Ca²⁺ / Protease Genes", fontsize=9.8, fontweight="bold", color=NAVY, pad=8)
     panel_label(ax2, "b", -0.16, 1.08)
 
-    # Bottom row (c, d, e): Crystal-clear zoomed 3D pocket views with allele & active-site callouts
+    # Bottom row (c, d, e): Crystal-clear zoomed 3D pocket views with driving mutations & equivalent diameters
     ax3 = fig.add_subplot(gs[1, 0:2])
     render_3d_panel_clear(
         ax3, "bipolar_SPTBN4", "SPTBN4 (Rescued AIS)",
-        "Pocket×AM +2.97 | 1,400 Å³ White-Space",
+        "Pocket×AM +2.97 | 1,400 Å³ (13.9 Å Ø)",
         border_col=TEAL, pocket_zoom_radius=28.0, max_var_labels=3, yaw_nudge=0.15,
     )
     panel_label(ax3, "c", -0.05, 1.09)
@@ -741,7 +800,7 @@ def make_fig3():
     ax4 = fig.add_subplot(gs[1, 2:4])
     render_3d_panel_clear(
         ax4, "bipolar_SHANK1", "SHANK1 (191-aa Pocket)",
-        "1,016 Å³ Cavity | D=0.83 | LOVO +2.77",
+        "1,016 Å³ (12.5 Å Ø) | D=0.83 | LOVO +2.77",
         border_col=AMBER, pocket_zoom_radius=26.0, max_var_labels=3, yaw_nudge=0.20,
     )
     panel_label(ax4, "d", -0.05, 1.09)
@@ -750,7 +809,7 @@ def make_fig3():
     render_3d_panel_clear(
         ax5, "bipolar_ADAM10", "ADAM10 (Rescued Zn²⁺)",
         "Catalytic Zn²⁺ Pocket | Aderbasib",
-        border_col=CORAL, pocket_zoom_radius=26.0, active_site_label="Zn²⁺ 173/383/387", max_var_labels=2, yaw_nudge=0.35,
+        border_col=CORAL, pocket_zoom_radius=26.0, active_site_label="Zn²⁺ 173/383/387", max_var_labels=3, yaw_nudge=0.35,
     )
     panel_label(ax5, "e", -0.05, 1.09)
 
@@ -853,12 +912,12 @@ def make_fig4():
     ax2.legend(loc="lower right", fontsize=7.2, frameon=True, facecolor="white")
     panel_label(ax2, "b", -0.12, 1.08)
 
-    # Bottom row (c, d, e, f): Crystal-clear pocket-domain 3D renders with residue + active-site callouts
+    # Bottom row (c, d, e, f): Crystal-clear pocket-domain 3D renders with driving mutations & diameters
     specs = [
-        ("epilepsy_GRIN1", "GRIN1 (DEE • Rescued)", "1,496 Å³ Glycine Pocket", PURPLE, "c", 28.0, "Gly688/516", 2),
-        ("epilepsy_MINDY2", "MINDY2 (Novel DUB)", "472 Å³ White-Space", AMBER, "d", 24.0, "Cys266/His448", 2),
-        ("ibd_SEL1L", "SEL1L (CD • Rescued)", "Paneth ERAD | pSev +3.27", CORAL, "e", 25.0, "", 2),
-        ("ibd_NOD2", "NOD2 (IBD • ADP Site)", "2,008 Å³ Walker-A", TEAL, "f", 28.0, "ADP 239/252", 2),
+        ("epilepsy_GRIN1", "GRIN1 (DEE • Rescued)", "1,496 Å³ (14.2 Å Ø) Glycine", PURPLE, "c", 28.0, "Gly688/516", 3),
+        ("epilepsy_MINDY2", "MINDY2 (Novel DUB)", "472 Å³ (9.7 Å Ø) White-Space", AMBER, "d", 24.0, "Cys266/His448", 3),
+        ("ibd_SEL1L", "SEL1L (CD • Rescued)", "Paneth ERAD | pSev +3.27", CORAL, "e", 25.0, "", 3),
+        ("ibd_NOD2", "NOD2 (IBD • ADP Site)", "2,008 Å³ (15.7 Å Ø) Walker-A", TEAL, "f", 28.0, "ADP 239/252", 3),
     ]
     for col_idx, (key, t1, t2, bcol, pl, zrad, asite, mvl) in enumerate(specs):
         axi = fig.add_subplot(gs[1, col_idx])
@@ -873,7 +932,7 @@ def make_fig4():
 
 
 # ======================================================================
-# FIG 5: Standing Height Exact Closed-Form sBGMR & Clear Opposing Polarity
+# FIG 5: Standing Height Exact Closed-Form sBGMR-RE & Opposing Polarity
 # ======================================================================
 def make_fig5():
     h = pd.read_csv(f"{BASE}/results/height/height_sbgmr_af001_genes.tsv.gz", sep="\t", low_memory=False)
@@ -885,86 +944,95 @@ def make_fig5():
         h["log10_BF_spatial_GP"].fillna(-1),
     ])
 
-    fig = plt.figure(figsize=(13.8, 8.3))
-    gs = GridSpec(2, 6, height_ratios=[1.02, 1.12], hspace=0.35, wspace=0.44)
+    fig = plt.figure(figsize=(13.8, 8.6))
+    gs = GridSpec(2, 6, height_ratios=[1.00, 1.18], hspace=0.34, wspace=0.44)
 
     ax1 = fig.add_subplot(gs[0, :3])
     clean_ax(ax1)
-    resc = (h["log10_BF_nonspatial"] < 2.0) & (h["best_3d"] >= 2.0)
+    resc = h["spatial_discovery_rescued"] == True
+    n_resc = int(resc.sum())
+    n_resc_lovo = int((resc & (h["top_pocket_BF_lovo"].fillna(-99) >= 1.5)).sum())
     opp = h["has_opposing_pockets"] == True
+    n_opp = int(opp.sum())
     bg = ~(resc | opp)
-    ax1.axvspan(-1.8, 2.0, ymin=0.22, ymax=1.0, color="#ECFDF5", alpha=0.85, zorder=1)
-    ax1.scatter(np.clip(h.loc[bg, "log10_BF_nonspatial"], -1.6, 35), np.clip(h.loc[bg, "log10_BF_spatial_cond"], -1.0, 14),
+    ax1.axvspan(-1.8, 2.0, ymin=0.45, ymax=1.0, color="#ECFDF5", alpha=0.85, zorder=1)
+    ax1.scatter(np.clip(h.loc[bg, "log10_BF_nonspatial"], -1.6, 45), np.clip(h.loc[bg, "log10_BF_spatial_cond"], -1.0, 5.0),
                 s=5, color="#CBD5E1", alpha=0.5, edgecolors="none", zorder=2)
-    ax1.scatter(np.clip(h.loc[resc, "log10_BF_nonspatial"], -1.6, 35), np.clip(h.loc[resc, "log10_BF_spatial_cond"], -1.0, 14),
-                s=44, marker="s", color=GREEN, edgecolors=NAVY, lw=0.6, label="3D Rescued (n=72; 42 LOVO≥1.5)", zorder=5)
-    ax1.scatter(np.clip(h.loc[opp, "log10_BF_nonspatial"], -1.6, 35), np.clip(h.loc[opp, "log10_BF_spatial_cond"], -1.0, 14),
-                s=52, marker="D", color=AMBER, edgecolors=NAVY, lw=0.6, label="Opposing-Polarity Pockets (n=45)", zorder=6)
+    ax1.scatter(np.clip(h.loc[resc, "log10_BF_nonspatial"], -1.6, 45), np.clip(h.loc[resc, "log10_BF_spatial_cond"], -1.0, 5.0),
+                s=46, marker="s", color=GREEN, edgecolors=NAVY, lw=0.6, label=f"3D Rescued (n={n_resc}; {n_resc_lovo} LOVO≥1.5)", zorder=5)
+    ax1.scatter(np.clip(h.loc[opp, "log10_BF_nonspatial"], -1.6, 45), np.clip(h.loc[opp, "log10_BF_spatial_cond"], -1.0, 5.0),
+                s=54, marker="D", color=AMBER, edgecolors=NAVY, lw=0.6, label=f"Opposing-Polarity Pockets (n={n_opp})", zorder=6)
     ax1.axvline(2.0, color=SLATE, ls="--", lw=0.9)
     ax1.axhline(2.0, color=GREEN, ls="--", lw=1.0)
-    h_lbls = {"PDE5A": (1.2, 0.9), "BMP6": (1.5, 0.2), "PCSK5": (1.6, -0.5), "PTCH1": (1.5, 0.5),
-              "ASH1L": (1.8, 0.3), "ATAD2": (1.5, 0.2), "FGFR3": (1.2, -1.2), "SCUBE3": (-7.0, -1.0),
-              "FGF2": (1.4, 0.7), "PTPN11": (-8.5, 0.8), "NPR2": (-6.5, 1.2)}
+    h_lbls = {
+        "PCSK5": (2.2, 0.25), "ASH1L": (2.4, 0.55), "NOG": (3.2, 0.10), "PTCH1": (3.0, -0.45),
+        "LOX": (2.8, -0.55), "UHRF1": (2.5, -0.80), "GPSM2": (1.6, -0.55),
+        "FGFR3": (2.2, 0.35), "FBN1": (2.0, 0.40), "PTPN11": (-8.5, 0.35), "NPR2": (-7.5, -0.45),
+        "SHOX": (2.0, -0.35), "TGFB3": (2.0, 0.40),
+    }
     for gn, (dx, dy) in h_lbls.items():
         r = h[h["gene_name"] == gn]
         if len(r) > 0:
-            x0 = min(34.5, float(r.iloc[0]["log10_BF_nonspatial"]))
-            y0 = min(13.6, float(r.iloc[0]["log10_BF_spatial_cond"]))
-            ax1.annotate(gn, xy=(x0, y0), xytext=(x0 + dx, y0 + dy), fontsize=7.3, fontweight="bold",
+            x0 = min(44.0, float(r.iloc[0]["log10_BF_nonspatial"]))
+            y0 = min(4.8, float(r.iloc[0]["log10_BF_spatial_cond"]))
+            ax1.annotate(gn, xy=(x0, y0), xytext=(x0 + dx, y0 + dy), fontsize=7.2, fontweight="bold",
                          fontstyle="italic", color=NAVY, arrowprops=dict(arrowstyle="-", color="#64748B", lw=0.55))
-    ax1.set_xlim(-1.6, 36.0)
-    ax1.set_ylim(-1.0, 14.4)
-    ax1.set_xlabel(r"Non-Spatial Gaussian $\log_{10}\mathrm{BF}_{\mathrm{joint}}$ (capped at 35)", fontsize=8.8, fontweight="bold")
-    ax1.set_ylabel(r"Conditional 3D Gain $\log_{10}\mathrm{BF}_{\mathrm{cond}}$ (capped at 14)", fontsize=8.8, fontweight="bold")
-    ax1.set_title("Standing Height (826k WES • Exact sBGMR)", fontsize=9.6, fontweight="bold", color=NAVY, pad=8)
-    ax1.legend(loc="center right", bbox_to_anchor=(0.98, 0.56), fontsize=7.2, frameon=True, facecolor="white", framealpha=0.95)
+    ax1.set_xlim(-1.6, 46.0)
+    ax1.set_ylim(-0.9, 5.1)
+    ax1.set_xlabel(r"Non-Spatial Gaussian $\log_{10}\mathrm{BF}_{\mathrm{joint}}$ (capped at 45)", fontsize=8.8, fontweight="bold")
+    ax1.set_ylabel(r"Conditional 3D Gain $\log_{10}\mathrm{BF}_{\mathrm{cond}}$ (sBGMR-RE)", fontsize=8.8, fontweight="bold")
+    ax1.set_title("Standing Height (826k WES • Random-Effects sBGMR-RE)", fontsize=9.4, fontweight="bold", color=NAVY, pad=8)
+    ax1.legend(loc="lower right", fontsize=7.2, frameon=True, facecolor="white", framealpha=0.95)
     panel_label(ax1, "a", -0.12, 1.08)
 
     ax2 = fig.add_subplot(gs[0, 3:])
     clean_ax(ax2)
-    spotlight_genes = ["FGFR3", "SCUBE3", "PDE5A", "BMP6", "FGF2", "PTPN11", "PTCH1", "HTRA1", "PCSK5", "ASH1L"]
+    spotlight_genes = ["PCSK5", "PTPN11", "FGFR3", "FBN1", "NPR2", "ASH1L", "NOG", "PTCH1", "KMT2A", "LOX"]
     sub_b = h[h["gene_name"].isin(spotlight_genes)].drop_duplicates("gene_name")
     sub_b = sub_b.set_index("gene_name").loc[spotlight_genes].reset_index().iloc[::-1]
     ys = np.arange(len(sub_b))
-    vals = np.clip(sub_b["log10_BF_spatial_cond"].to_numpy(), 0, 22.0)
+    vals = sub_b["log10_BF_spatial_cond"].to_numpy()
     bcols = [GREEN if r["log10_BF_nonspatial"] < 2.0 else (AMBER if r["has_opposing_pockets"] else BLUE) for _, r in sub_b.iterrows()]
     ax2.barh(ys, vals, height=0.62, color=bcols, alpha=0.90, zorder=3)
+    ax2.axvline(2.0, color=CORAL, ls="--", lw=0.9, alpha=0.7)
     for y, (_, r), v in zip(ys, sub_b.iterrows(), vals):
         raw_v = float(r["log10_BF_spatial_cond"])
+        lv = float(r["top_pocket_BF_lovo"]) if pd.notna(r["top_pocket_BF_lovo"]) else float("nan")
         tag = "RESCUED" if r["log10_BF_nonspatial"] < 2.0 else ("OPPOSING" if r["has_opposing_pockets"] else "BOOSTED")
-        ax2.text(v + 0.35, y, f"+{raw_v:.1f} ({tag})", va="center", ha="left", fontsize=7.4, fontweight="bold", color=NAVY)
+        lvs = f", LOVO +{lv:.1f}" if np.isfinite(lv) and lv >= 1.5 else ""
+        ax2.text(v + 0.08, y, f"+{raw_v:.2f} ({tag}{lvs})", va="center", ha="left", fontsize=7.0, fontweight="bold", color=NAVY)
     ax2.set_yticks(ys)
     ax2.set_yticklabels([f"${g}$" for g in sub_b["gene_name"]], fontsize=8.5, fontweight="bold")
-    ax2.set_xlim(0, 30.5)
-    ax2.set_xlabel(r"Conditional 3D Gain $\log_{10}\mathrm{BF}_{\mathrm{cond}}$ (bar capped at 22)", fontsize=8.6, fontweight="bold")
-    ax2.set_title("Top Conditional 3D Gains: Rescued vs. Opposing-Polarity", fontsize=9.8, fontweight="bold", color=NAVY, pad=8)
+    ax2.set_xlim(0, 7.6)
+    ax2.set_xlabel(r"Conditional 3D Gain $\log_{10}\mathrm{BF}_{\mathrm{cond}}$ (sBGMR-RE)", fontsize=8.6, fontweight="bold")
+    ax2.set_title("Top Calibrated 3D Gains: Rescued vs. Opposing-Polarity", fontsize=9.6, fontweight="bold", color=NAVY, pad=8)
     panel_label(ax2, "b", -0.15, 1.08)
 
-    # Bottom row (c, d, e): Crystal-clear 3D pocket renders of PDE5A, FGFR3 (opposing!), PCSK5
+    # Bottom row (c, d, e): Crystal-clear 3D renders of PCSK5 (rescued #1), NPR2 (vosoritide opposing), FGFR3 (activating vs LoF)
     ax3 = fig.add_subplot(gs[1, 0:2])
     render_3d_panel_clear(
-        ax3, "height_PDE5A", "PDE5A (Sildenafil Cavity)",
-        "1,072 Å³ Zn²⁺ | Cond +9.39 | LoF +Height",
-        is_quant=True, border_col=GREEN, pocket_zoom_radius=26.0,
-        active_site_label="H613 / Zn²⁺ 617", max_var_labels=3, yaw_nudge=0.15,
+        ax3, "height_PCSK5", "PCSK5 (#1 Cond • Rescued)",
+        "2,056 Å³ (15.8 Å Ø) | Cond +4.29 | LOVO +8.71",
+        is_quant=True, border_col=GREEN, pocket_zoom_radius=34.0,
+        active_site_label="Triad D171/H212", max_var_labels=3, yaw_nudge=0.20,
     )
     panel_label(ax3, "c", -0.05, 1.09)
 
     ax4 = fig.add_subplot(gs[1, 2:4])
     render_3d_panel_clear(
-        ax4, "height_FGFR3", "FGFR3 (Opposing +56.1)",
-        "Activating (−SD red) vs. LoF (+SD green)",
-        is_quant=True, border_col=AMBER, pocket_zoom_radius=None, show_opposing_tall=True,
-        active_site_label="Kinase ATP 478–508", max_var_labels=2, yaw_nudge=0.25,
+        ax4, "height_NPR2", "NPR2 (Vosoritide • Opposing)",
+        "784 Å³ (11.4 Å Ø) | D=0.91 | LOVO +11.03",
+        is_quant=True, border_col=AMBER, pocket_zoom_radius=30.0,
+        active_site_label="ATP/CNP Site", max_var_labels=3, yaw_nudge=0.20,
     )
     panel_label(ax4, "d", -0.05, 1.09)
 
     ax5 = fig.add_subplot(gs[1, 4:6])
     render_3d_panel_clear(
-        ax5, "height_PCSK5", "PCSK5 (Subtilisin Triad)",
-        "2,056 Å³ | Non-sp −0.18 → LOVO +9.98",
-        is_quant=True, border_col=TEAL, pocket_zoom_radius=34.0,
-        active_site_label="Triad D171/H212", max_var_labels=2, yaw_nudge=0.20,
+        ax5, "height_FGFR3", "FGFR3 (Activating vs. LoF)",
+        "Cond +3.21 | G380R (−SD) vs. Kinase (+SD)",
+        is_quant=True, border_col=TEAL, pocket_zoom_radius=None, show_opposing_tall=True,
+        active_site_label="Kinase ATP 478–508", max_var_labels=3, yaw_nudge=0.25,
     )
     panel_label(ax5, "e", -0.05, 1.09)
 
@@ -1007,10 +1075,9 @@ def make_fig6():
     ax1.axhline(2.0, color=SLATE, ls="--", lw=0.9)
 
     callouts = {
-        "PDE5A": (-0.18, 0.9), "NPR2": (-0.16, 0.7), "PTPN11": (-0.22, -0.9),
-        "SPTBN4": (-0.17, 0.9), "SHANK1": (0.02, 0.9), "MINDY2": (0.02, 0.9),
-        "SLC6A1": (-0.18, 0.6), "GRIN1": (-0.15, -0.9), "NOD2": (-0.15, 0.7),
-        "HPD": (-0.15, -0.9), "PCSK5": (-0.16, 0.7), "PTCH1": (-0.16, -0.8),
+        "PTPN11": (-0.23, -1.2), "NPR2": (-0.18, 1.1), "PCSK5": (-0.22, 0.8),
+        "SLC6A1": (-0.34, 1.0), "MINDY2": (0.02, 1.2), "SHANK1": (0.05, -1.4),
+        "SPTBN4": (-0.30, 0.4), "NOD2": (-0.26, 2.5), "HPD": (-0.18, -0.5),
     }
     for gn, (dx, dy) in callouts.items():
         r = uniq[uniq["gene_name"] == gn]
@@ -1023,7 +1090,7 @@ def make_fig6():
     ax1.set_ylim(0.2, 14.8)
     ax1.set_xlabel("Top Pocket Druggability Score ($D_k$)", fontsize=8.8, fontweight="bold")
     ax1.set_ylabel(r"Best 3D Spatial $\log_{10}\mathrm{BF}$ (capped at 14)", fontsize=8.8, fontweight="bold")
-    ax1.set_title("Druggability vs. 3D Gain (210 Genes)", fontsize=9.5, fontweight="bold", color=NAVY, pad=9)
+    ax1.set_title(f"Druggability vs. 3D Gain ({uniq['gene_name'].nunique()} Genes)", fontsize=9.5, fontweight="bold", color=NAVY, pad=9)
     ax1.legend(loc="upper left", fontsize=6.9, frameon=True, facecolor="white")
     panel_label(ax1, "a", -0.15, 1.09)
 
@@ -1056,8 +1123,10 @@ def make_fig6():
     ax3.set_ylim(0, 10)
     ax3.text(0.0, 9.75, "Exact UniProt Active/Binding-Site Co-Localization", fontsize=9.5, fontweight="bold", color=NAVY)
     hits = [
-        ("PDE5A", "Height", "H613 / Zn²⁺ 617", "Sildenafil", GREEN),
+        ("NPR2", "Height", "ATP / CNP Guanylyl", "Vosoritide", GREEN),
         ("PCSK5", "Height", "Subtilisin triad 171", "Probe (12)", AMBER),
+        ("PTPN11", "Height", "Cys459 / SHP099", "JAB-3068", AMBER),
+        ("DOT1L", "Height", "SAM H3K79 pocket", "Pinometostat", AMBER),
         ("MINDY2", "Epilepsy", "Cys266 / His448", "White-space", TEAL),
         ("GRIN1", "Epilepsy", "Glycine 688 / 732", "Acamprosate", GREEN),
         ("SLC6A1", "Epilepsy", "Na⁺ site 59–62", "Tiagabine", GREEN),
@@ -1066,8 +1135,6 @@ def make_fig6():
         ("ATP2A2", "Bipolar", "Asp351-P / Ca²⁺", "Clinical (8)", AMBER),
         ("NOD2", "IBD", "Walker-A ADP 239/252", "Mifamurtide", GREEN),
         ("PLCG1", "IBD", "Catalytic His335/380", "White-space", TEAL),
-        ("CYP3A5", "IBD", "Axial heme Cys441", "Metabolism", AMBER),
-        ("PTPN11", "Height", "Cys459 / SHP099", "JAB-3068", AMBER),
     ]
     for i, (g, tr, site, lig, col) in enumerate(hits):
         ry = 8.92 - i * 0.73
