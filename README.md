@@ -12,7 +12,7 @@
 
 ## Overview
 
-This repository accompanies the study *"Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals and Druggable Binding Pockets"* (Manuel A. Rivas, Department of Biomedical Data Science, Stanford University).
+This repository accompanies the study *"Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals"* (Manuel A. Rivas, Department of Biomedical Data Science, Stanford University).
 
 We construct a proteome-wide 13-axis geometric pocket atlas across **21,686 human AlphaFold v6 structures** (`19,282` unique genes; **163,171 geometric cavities**; `92,636` prime druggable pockets $D_k \ge 0.70$; independently achieving **96.6% recall within 6 Å** and **85.2% exact lining recall** on `2,375` curated UniProt active/binding sites) and integrate it into two calibrated, pseudocount-free spatial meta-regression engines:
 

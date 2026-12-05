@@ -461,7 +461,7 @@ export default function App() {
           <h1 className="max-w-4xl text-3xl font-extrabold tracking-tight text-white sm:text-5xl leading-[1.12]">
             Three-Dimensional Spatial Bayesian Meta-Regression on{' '}
             <span className="bg-gradient-to-r from-teal-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
-              AlphaFold Pockets
+              AlphaFold Structures Uncovers Missed Disease Signals
             </span>
           </h1>
           <p className="mt-4 max-w-3xl text-base text-slate-300 sm:text-lg leading-relaxed">
