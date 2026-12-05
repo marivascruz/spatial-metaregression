@@ -1,3 +1,5 @@
+![sbmr — 3D Spatial Bayesian Meta-Regression](docs/img/sbmr_banner.png)
+
 # 3D Spatial Bayesian Meta-Regression on AlphaFold Structures
 
 **Live Interactive 3D Pocket Atlas, 3Blue1Brown Video Explainer & Manuscript:**

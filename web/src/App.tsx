@@ -393,13 +393,13 @@ export default function App() {
           <div className="flex items-center gap-3">
             <a
               href="https://marivascruz.github.io/"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-teal-500/40 bg-gradient-to-br from-teal-500/20 to-sky-500/20 font-mono text-xs font-extrabold text-teal-300 hover:border-teal-400"
+              className="flex h-9 w-9 overflow-hidden rounded-lg border border-teal-500/40 bg-[#070b18] hover:border-teal-400 transition"
               title="Back to marivascruz.github.io"
             >
-              3D
+              <img src="./img/sbmr_logo.png" alt="sbmr emblem" className="h-full w-full object-cover" />
             </a>
             <div>
-              <div className="text-sm font-bold leading-tight text-white">3D Spatial Meta-Regression</div>
+              <div className="text-sm font-bold leading-tight text-white">sbmr • 3D Spatial Meta-Regression</div>
               <div className="font-mono text-[11px] text-slate-400">Rivas Lab @ Stanford • AlphaFold v6</div>
             </div>
           </div>
