@@ -234,12 +234,26 @@ def inspect_3d_protein_structure(gene: str, trait: Optional[str] = None, top_mut
             reverse=True,
         )
     else:
-        variants_sorted = sorted(
-            variants,
-            key=lambda v: (float(v.get("ac_case") or 0) - 0.35 * float(v.get("ac_ctrl") or 0))
-            * (0.5 + float(v.get("am") or 0.0) + float(v.get("pocket_prox") or 0.0)),
-            reverse=True,
-        )
+        def _cc_variant_rank(v: Dict[str, Any]) -> float:
+            am_w = 0.5 + float(v.get("am") or 0.0) + (0.5 if v.get("in_top_pocket") else float(v.get("pocket_prox") or 0.0))
+            an_ca = v.get("an_case")
+            an_ct = v.get("an_ctrl")
+            y_v = float(v.get("y") if v.get("y") is not None else (v.get("ac_case") or 0.0))
+            c_v = float(v.get("c") if v.get("c") is not None else (v.get("ac_ctrl") or 0.0))
+            if an_ca and an_ct and float(an_ca) > y_v and float(an_ct) > c_v:
+                an_ca_f, an_ct_f = float(an_ca), float(an_ct)
+                p0 = an_ca_f / (an_ca_f + an_ct_f)
+                q0 = 1.0 - p0
+                r0 = an_ca_f / an_ct_f
+                or_raw = (((y_v + p0) / (c_v + q0)) / max(r0, 1e-12)) * (
+                    (1.0 - c_v / an_ct_f) / max(1.0 - y_v / an_ca_f, 1e-12)
+                )
+                return math.log(max(or_raw, 1e-4)) * math.sqrt(max((y_v + c_v) * p0 * q0, 1e-4)) * am_w
+            # Exact sample-size-adjusted enrichment score (computed from an_case & an_ctrl at export time)
+            z_adj = float(v.get("z") if v.get("z") is not None else (float(v.get("direction") or 1.0) * float(v.get("magnitude") or 0.0)))
+            return z_adj * am_w
+
+        variants_sorted = sorted(variants, key=_cc_variant_rank, reverse=True)
 
     top_n = max(1, min(int(top_mutations), 40))
     return {
