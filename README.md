@@ -2,11 +2,8 @@
 
 # 3D Spatial Bayesian Meta-Regression on AlphaFold Structures
 
-**Live Interactive 3D Pocket Atlas, 3Blue1Brown Video Explainer & Manuscript:**
+**Live Interactive 3D Pocket Atlas & 3Blue1Brown Video Explainer:**
 👉 **[https://marivascruz.github.io/spatial-metaregression/](https://marivascruz.github.io/spatial-metaregression/)**
-
-**Research Manuscript (PDF):**
-👉 **[manuscript/spatial_metaregression_manuscript.pdf](manuscript/spatial_metaregression_manuscript.pdf)**
 
 ---
 

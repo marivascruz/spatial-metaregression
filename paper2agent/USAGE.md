@@ -1,6 +1,6 @@
 # Paper2Agent MCP Server — 3D Spatial Bayesian Meta-Regression
 
-Turns **"Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals"** ([Interactive Portal](https://marivascruz.github.io/spatial-metaregression/) · [Manuscript PDF](https://marivascruz.github.io/spatial-metaregression/docs/spatial_metaregression_manuscript.pdf)) into an interactive, verified **Model Context Protocol (MCP)** research agent following the Stanford Paper2Agent architecture.
+Turns **"Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals"** ([Interactive Portal](https://marivascruz.github.io/spatial-metaregression/)) into an interactive, verified **Model Context Protocol (MCP)** research agent following the Stanford Paper2Agent architecture.
 
 Zero mandatory third-party packages are required — Python 3.9+ runs the full MCP JSON-RPC 2.0 server out of the box and automatically caches live data from `https://marivascruz.github.io/spatial-metaregression/data/` if run outside a local clone.
 

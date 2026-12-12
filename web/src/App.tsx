@@ -2,11 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Atom,
-  BookOpen,
   CheckCircle2,
   Download,
   ExternalLink,
-  FileText,
   Filter,
   FlaskConical,
   Layers,
@@ -410,22 +408,13 @@ export default function App() {
             <a href="#math" className="hover:text-teal-300 transition">Methods &amp; Null</a>
             <a href="#catalog" className="hover:text-teal-300 transition">Missed Signals</a>
             <a href="#binders" className="hover:text-teal-300 transition">Binder Atlas</a>
-            <a href="#figures" className="hover:text-teal-300 transition">Figures &amp; Paper</a>
+            <a href="#figures" className="hover:text-teal-300 transition">Figures</a>
           </nav>
 
           <div className="flex items-center gap-2">
             <a
-              href="./docs/spatial_metaregression_manuscript.pdf"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-500/15 px-3 py-1.5 text-xs font-bold text-teal-200 hover:bg-teal-500/25 transition"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              PDF Paper
-            </a>
-            <a
               href="https://marivascruz.github.io/"
-              className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition"
             >
               Lab Home
               <ExternalLink className="h-3 w-3" />
@@ -487,15 +476,6 @@ export default function App() {
             >
               <PlayCircle className="h-4 w-4" />
               Watch 3Blue1Brown Video (6:36)
-            </a>
-            <a
-              href="./docs/spatial_metaregression_manuscript.pdf"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-5 py-2.5 text-sm font-bold text-slate-200 hover:border-slate-500 hover:text-white transition"
-            >
-              <BookOpen className="h-4 w-4" />
-              Research Manuscript (PDF)
             </a>
           </div>
 
@@ -1223,27 +1203,18 @@ export default function App() {
         </div>
       </section>
 
-      {/* SECTION 6: Publication Figure Gallery & Research Manuscript */}
+      {/* SECTION 6: Publication Figure Gallery */}
       <section id="figures" className="border-t border-slate-800/80 bg-[#080d1a] py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-sky-400">
-                Research Manuscript &amp; Vector Figures
+                Vector Figures &amp; Visual Evidence
               </div>
               <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-                Publication Figures &amp; Complete Study Writeup
+                Publication Figure Gallery
               </h2>
             </div>
-            <a
-              href="./docs/spatial_metaregression_manuscript.pdf"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-sky-400 transition"
-            >
-              <Download className="h-4 w-4" />
-              Open Full 13-Page Manuscript PDF
-            </a>
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -1306,14 +1277,6 @@ export default function App() {
               className="hover:text-teal-300 transition"
             >
               Study Repo
-            </a>
-            <a
-              href="./docs/spatial_metaregression_manuscript.pdf"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-teal-300 transition"
-            >
-              Manuscript PDF
             </a>
           </div>
         </div>

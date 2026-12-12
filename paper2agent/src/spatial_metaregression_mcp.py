@@ -32,7 +32,6 @@ PROTOCOL_VERSION = "2024-11-05"
 SITE_BASE_URL = "https://marivascruz.github.io/spatial-metaregression"
 REPO_URL = "https://github.com/marivascruz/spatial-metaregression"
 PACKAGE_URL = "https://github.com/marivascruz/sbmr"
-MANUSCRIPT_PDF_URL = f"{SITE_BASE_URL}/docs/spatial_metaregression_manuscript.pdf"
 
 LOCAL_DATA_CANDIDATES = [
     Path(os.environ.get("PAPER2AGENT_DATA_DIR", "")) if os.environ.get("PAPER2AGENT_DATA_DIR") else None,
@@ -434,14 +433,13 @@ RESOURCES: Dict[str, Dict[str, Any]] = {
     "paper://spatial/metadata": {
         "name": "Spatial Meta-Regression Paper Metadata",
         "mimeType": "application/json",
-        "description": "Paper2Agent metadata, manuscript PDF URL, preprint ID, and software repositories.",
+        "description": "Paper2Agent metadata, preprint ID, portal URL, and software repositories.",
         "loader": lambda: {
             "title": "Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals",
             "author": "Manuel A. Rivas",
             "affiliation": "Department of Biomedical Data Science, Stanford University",
             "preprint_id": "MEDRXIV/2026/369718",
             "portal_url": SITE_BASE_URL,
-            "manuscript_pdf_url": MANUSCRIPT_PDF_URL,
             "repository_url": REPO_URL,
             "package_url": PACKAGE_URL,
         },
