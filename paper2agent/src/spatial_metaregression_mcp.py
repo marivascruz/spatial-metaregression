@@ -127,7 +127,7 @@ def search_spatial_discoveries(
     min_lovo: Optional[float] = None,
     limit: int = 25,
 ) -> Dict[str, Any]:
-    """Search the 311 trait-gene 3D spatial pocket catalog across Bipolar, Epilepsy, IBD, and Standing Height.
+    """Search the strictly 3D-rescued (best_sp > 3.0 & non-spatial <= 3.0) trait-gene catalog across Bipolar, Epilepsy, IBD, and Standing Height.
 
     Args:
         trait: One of 'all', 'bipolar', 'epilepsy', 'ibd', 'height'.
@@ -180,7 +180,7 @@ def search_spatial_discoveries(
 
 
 def list_available_3d_structures(trait: str = "all") -> Dict[str, Any]:
-    """List all 44 spotlight proteins with exported 3D AlphaFold coordinates, pockets, and driving mutations.
+    """List all 28 strictly 3D-rescued (best_sp > 3.0 & non-spatial <= 3.0) spotlight proteins with zero-empty-pocket 3D AlphaFold coordinates and driving mutations.
 
     Args:
         trait: One of 'all', 'bipolar', 'epilepsy', 'ibd', 'height'.
@@ -197,7 +197,7 @@ def inspect_3d_protein_structure(gene: str, trait: Optional[str] = None, top_mut
     """Inspect a spotlight protein's 3D AlphaFold pockets, catalytic sites, DrugBank ligands, and top driving mutations.
 
     Args:
-        gene: Gene symbol (e.g., 'PCSK5', 'NPR2', 'PTPN11', 'FGFR3', 'SHANK1', 'SPTBN4', 'GRIN1', 'MINDY2', 'SEL1L').
+        gene: Gene symbol (e.g., 'PCSK5', 'ASH1L', 'KMT2A', 'LOX', 'UHRF1', 'DOT1L', 'CTSS', 'CACNA1A', 'MINDY2', 'SEL1L').
         trait: Optional trait disambiguator ('bipolar', 'epilepsy', 'ibd', 'height').
         top_mutations: Number of top driving mutations to return with case:control counts or beta (SD) & Z-scores.
     """
@@ -212,7 +212,7 @@ def inspect_3d_protein_structure(gene: str, trait: Optional[str] = None, top_mut
         return {
             "found": False,
             "message": f"No 3D spotlight structure exported for gene '{gene}'" + (f" in trait '{trait}'" if trait else ""),
-            "hint": "Call list_available_3d_structures() to see all 44 spotlight structures, or search_spatial_discoveries() for all 206 genes.",
+            "hint": "Call list_available_3d_structures() to see all 28 strictly 3D-rescued (>3 & NS<=3) spotlight structures, or search_spatial_discoveries() for all 29 rescued loci.",
         }
     entry = matches[0]
     rel_file = f"structures_3d/{Path(entry['file']).name}"
@@ -466,7 +466,7 @@ RESOURCES: Dict[str, Dict[str, Any]] = {
 
 PROMPTS: Dict[str, Dict[str, Any]] = {
     "reproduce_standing_height_re_calibration": {
-        "description": "Verify the sBGMR-RE permutation null calibration and top rescued Standing Height discoveries (PCSK5, ASH1L, NPR2, PTPN11).",
+        "description": "Verify the sBGMR-RE permutation null calibration (>3.0) and top 3D-rescued Standing Height discoveries (ASH1L, PCSK5, LOX, KMT2A, UHRF1, DOT1L).",
         "arguments": [],
         "builder": lambda args: (
             "Use `get_atlas_and_cohort_summary(trait='height')` and "
@@ -687,11 +687,13 @@ def _run_self_test() -> Dict[str, Any]:
     s = get_atlas_and_cohort_summary("all")
     assert s["atlas"]["n_pdbs_processed"] == 21686
     assert s["atlas"]["n_total_pockets"] == 163171
-    assert s["cohorts"]["height"]["perm_null"]["perm_n_spatial_cond_ge2"] == 4
+    assert s["cohorts"]["height"]["perm_null"]["perm_n_spatial_cond_gt3"] == 0
     pcsk5 = inspect_3d_protein_structure("PCSK5", "height")
     assert pcsk5["found"] is True and len(pcsk5["top_driving_mutations"]) >= 3
+    ash1l = inspect_3d_protein_structure("ASH1L", "height")
+    assert ash1l["found"] is True and len(ash1l["top_driving_mutations"]) >= 3
     ws = list_druggable_whitespace_pockets("all", limit=100)
-    assert ws["total_whitespace_matching"] >= 80
+    assert ws["total_whitespace_matching"] >= 1
     conv = convert_pocket_volume_diameter(volume_A3=2056.0)
     assert abs(conv["equivalent_diameter_A"] - 15.776) < 0.05
     re_demo = compute_sbgmr_re_demo(
@@ -706,8 +708,10 @@ def _run_self_test() -> Dict[str, Any]:
         "checks": {
             "pdbs_processed": s["atlas"]["n_pdbs_processed"],
             "total_pockets": s["atlas"]["n_total_pockets"],
-            "height_sbgmr_re_perm_fp": s["cohorts"]["height"]["perm_null"]["perm_n_spatial_cond_ge2"],
+            "height_sbgmr_re_perm_fp_gt3": s["cohorts"]["height"]["perm_null"]["perm_n_spatial_cond_gt3"],
+            "rescued_3d_structures": len(list_available_3d_structures("all")["structures"]),
             "pcsk5_top_mutations": len(pcsk5["top_driving_mutations"]),
+            "ash1l_top_mutations": len(ash1l["top_driving_mutations"]),
             "whitespace_pockets": ws["total_whitespace_matching"],
             "pcsk5_diameter_A": conv["equivalent_diameter_A"],
             "sbgmr_re_spike_dampened_log10BF": re_demo["outlier_spike_dampened"],

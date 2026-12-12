@@ -11,23 +11,22 @@
 
 This repository accompanies the study *"Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals"* (Manuel A. Rivas, Department of Biomedical Data Science, Stanford University).
 
-We construct a proteome-wide 13-axis geometric pocket atlas across **21,686 human AlphaFold v6 structures** (`19,282` unique genes; **163,171 geometric cavities**; `92,636` prime druggable pockets $D_k \ge 0.70$; independently achieving **96.6% recall within 6 Å** and **85.2% exact lining recall** on `2,375` curated UniProt active/binding sites) and integrate it into two calibrated, pseudocount-free spatial meta-regression engines:
+We construct a proteome-wide 13-axis geometric pocket atlas across **21,686 human AlphaFold v6 structures** (`19,282` unique genes; **163,171 geometric cavities**; `92,636` prime druggable pockets $D_k \ge 0.70$; independently achieving **96.6% recall within 6 Å** and **85.2% exact lining recall** on `2,375` curated UniProt active/binding sites) and integrate it into two calibrated, pseudocount-free spatial meta-regression engines focused strictly on **29 genes where 3D spatial evidence exceeds $\log_{10}\mathrm{BF} > 3$ while non-spatial burden testing does not ($\log_{10}\mathrm{BF}_{\mathrm{nonspatial}} \le 3$)** (`28` zero-empty-pocket 3D spotlights exported across all 4 traits):
 
-1. **`sBBMR` (3D Spatial Bayesian Beta-Binomial Meta-Regression)** for binary case–control exomes — applied to:
-   - **Bipolar Disorder (BipEx v2: 64,435 cases / 168,101 controls):** All 6 top exome-wide druggable-pocket × AlphaMissense genes (`AF ≤ 1e-4`) are canonical synaptic/AIS/Ca²⁺/metalloprotease loci, rescuing **`SPTBN4`** (`ANK3` AIS scaffold, `1,400 Å³`), **`ADAM10`** (catalytic Zn²⁺ `@173/384`), and FDA-approved nitisinone target **`HPD`** (`LOVO +2.45`), while resolving **`SHANK1`**'s `1,016 Å³` cavity (`LOVO +2.77`, 191-aa sequence span).
-   - **Epilepsy (Epi25: `EPI`, `DEE`, `GGE`, `NAFE`):** Rescues **7 ClinGen Mendelian epilepsy genes** missed by both the public portal and non-spatial models (`GRIN1` `1,496 Å³` Gly688/732 pocket, `IRF2BPL`, `KCNT1`, `SCN8A`, `SCN2A`, `SETD1B`, `RHOBTB2`) and uncovers an unliganded white-space prime druggable pocket in the K48 deubiquitinase **`MINDY2`** (`472 Å³`, $D=0.88$, `0` ChEMBL ligands, hitting catalytic `Cys266`/`His448`).
-   - **Inflammatory Bowel Disease (`IBD`, `CD`, `UC`):** Rescues Paneth-cell ERAD **`SEL1L`** (CD, `pSev +3.27`, `LOVO +2.40`), autophagy regulator **`WDR81`** (UC, `cond +2.49`), mucosal **`AGMAT`**, and protective 3D clusters at **`CYP3A5`** heme `Cys441` and **`SF3B1`** (`H3B-8800`), while fine-mapping **`NOD2`** Walker-A ADP (`2,008 Å³`) and **`PLCG1`** (`His335/380`).
-2. **`sBGMR` (Exact Closed-Form 3D Spatial Bayesian Gaussian Meta-Regression)** for quantitative traits:
-   - **Standing Height (`N = 826,066` WES; 11.92M LD-pruned coding variants scanned in 53.9 s):** Rescues **72 genes** (`42` with `LOVO ≥ 1.5`) led by sildenafil-targeted **`PDE5A`** (`+1.34 → +9.39` cond, `1,072 Å³` Zn²⁺ pocket where LoF increases height), **`PCSK5`** (`LOVO +9.98`), **`PTCH1`**, and Sotos syndrome **`NSD1`**, and maps **45 opposing-polarity pocket architectures** headed by **`FGFR3`** (`+17.20 → +72.72`, `+56.12` conditional 3D gain).
+1. **`sBBMR` (3D Spatial Bayesian Beta-Binomial Meta-Regression)** for binary case–control exomes — strictly 3D-rescued ($\log_{10}\mathrm{BF}_{3\mathrm{D}} > 3$, non-spatial $\le 3$):
+   - **Bipolar Disorder (BipEx v2: 64,435 cases / 168,101 controls):** Rescues lysosomal cysteine protease **`CTSS`** (`2,386` potent ChEMBL ligands).
+   - **Epilepsy (Epi25: `EPI`, `DEE`, `GGE`, `NAFE`):** Rescues **9 genes** missed by non-spatial models (`CACNA1A` [EPI], `SCN8A` [EPI], `CAPN5`, `MIB2`, white-space prime druggable K48 DUB **`MINDY2`** `Cys266`/`His448`, `ZNF618`, `ZNF700`, `ZBTB4`, `ANKRD1`).
+   - **Inflammatory Bowel Disease (`IBD`, `CD`, `UC`):** Rescues **6 genes** (`SEL1L` Paneth-cell ERAD, `WDR81` autophagy, `MUC6`, `VPS37C`, `ADORA1` with `4,964` ChEMBL ligands, and `SF3B1`).
+2. **`sBGMR-RE` (Exact Closed-Form Random-Effects 3D Spatial Bayesian Gaussian Meta-Regression)** for quantitative traits:
+   - **Standing Height (`N = 826,066` WES; 11.92M LD-pruned coding variants scanned in 50.5 s):** Strictly rescues **13 genes** missed by non-spatial models (`ASH1L` with canonical AlphaFold F9 fragment mapping, `PCSK5`, `LOX`, `KMT2A`, `UHRF1`, `DOT1L`, `NOG`, `USP14`, `ZNF462`, `ZBTB7C`, `GLIS2`, `RBM4`, `KCTD20`).
 
-Across **51,711 permuted case–control protein–trait pairs** under full-exome 3D coordinate permutation, conditional 3D gain above full non-spatial $M_7$ achieves a **0.0000 false-positive rate** with **zero giant-gene false positives** (`TTN < 0` in all four cohorts).
+Across **70,623 permuted protein–trait pairs** under full-exome 3D coordinate permutation (`18,912` Height, `17,869` Bipolar, `16,933` Epilepsy, `16,909` IBD), conditional 3D gain above full non-spatial $M_7$ achieves **`0 / 70,623` (`0.0000` FPR)** at strict $\log_{10}\mathrm{BF} > 3$ with zero empty pockets rendered.
 
 ## Repository Layout
 
 - `src/pocket_geometry.py` — Numba-accelerated 13-axis LIGSITE heavy-atom cavity & druggability detector
-- `src/variant_3d_mapper.py` — Fast GRCh38-to-AlphaFold v6 3D coordinate & pocket mapper
-- `src/spatial_metareg.py` — Dual-channel `sBBMR` and exact closed-form `sBGMR` engines (with conditional 3D gain, low-rank 3D GP, BMA multiplicity control, and LOVO)
+- `src/variant_3d_mapper.py` — Fast GRCh38-to-AlphaFold v6 3D coordinate & pocket mapper (with canonical multi-fragment `-F<k>-` offset support)
+- `src/spatial_metareg.py` — Dual-channel `sBBMR` and exact closed-form `sBGMR-RE` engines (with conditional 3D gain, low-rank 3D GP, BMA multiplicity control, and LOVO)
 - `scripts/step1..step8_*.py` — End-to-end reproducible analysis, annotation, 3Blue1Brown video, and publication figure pipelines
-- `manuscript/` — LaTeX source, vector PDF figures (`figures/fig1..fig6.pdf`), and compiled 12-page manuscript PDF
 - `web/` — React + TypeScript + Tailwind + KaTeX + Canvas3D interactive portal source
 - `docs/` — Deployed static GitHub Pages bundle (live at `https://marivascruz.github.io/spatial-metaregression/`)

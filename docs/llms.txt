@@ -10,8 +10,8 @@
 
 ## MCP Tools (7)
 - **`get_atlas_and_cohort_summary`** — Return proteome-wide AlphaFold v6 pocket atlas validation and cohort calibration metrics.
-- **`search_spatial_discoveries`** — Search the 311 trait-gene 3D spatial pocket catalog across Bipolar, Epilepsy, IBD, and Standing Height.
-- **`list_available_3d_structures`** — List all 44 spotlight proteins with exported 3D AlphaFold coordinates, pockets, and driving mutations.
+- **`search_spatial_discoveries`** — Search the 29 strictly 3D-rescued trait-gene discoveries (3D log10 BF > 3.0 AND non-spatial <= 3.0) across Standing Height (13), Epilepsy (9), IBD (6), and Bipolar Disorder (1).
+- **`list_available_3d_structures`** — List all 28 zero-empty-pocket 3D-rescued spotlight proteins with AlphaFold v6 coordinates, mutation-overlapping pockets, and exact OR / cm variant statistics.
 - **`inspect_3d_protein_structure`** — Inspect a spotlight protein's 3D AlphaFold pockets, catalytic sites, DrugBank ligands, and top driving mutations.
 - **`list_druggable_whitespace_pockets`** — List unliganded white-space prime druggable pockets (D_k >= 0.70) prioritized for de novo small-molecule binders.
 - **`convert_pocket_volume_diameter`** — Convert between cubic pocket volume (A^3) and equivalent spherical linear diameter d = (6V/pi)^(1/3) (A).

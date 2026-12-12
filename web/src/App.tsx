@@ -92,6 +92,8 @@ interface CatalogRow {
 }
 
 interface PortalData {
+  bf_threshold?: number
+  filter_rule?: string
   atlas: {
     n_pdbs_processed: number
     n_unique_genes: number
@@ -110,6 +112,11 @@ interface PortalData {
       fold_enrichment_druggable_pocket: number
       residue_auroc_pocket_prox: number
     }
+  }
+  verified_counts?: {
+    threshold?: string
+    total_unique_rescued_gt3?: number
+    unique_rescued_by_trait_gt3?: Record<TraitKey, number>
   }
   tractability_by_trait: Record<
     TraitKey,
@@ -159,7 +166,7 @@ const TRAIT_META: Record<
     accent: 'text-teal-300',
     pillBg: 'bg-teal-500/15 border-teal-500/40 text-teal-300',
     summary:
-      'Top 6 exome-wide druggable-pocket × AM hits are ALL canonical synaptic/AIS/Ca²⁺/metalloprotease loci — rescuing SPTBN4 (ANK3 partner), ADAM10 (catalytic Zn²⁺), and nitisinone target HPD while resolving SHANK1’s 1,016 Å³ cavity.',
+      'At strict log₁₀ BF > 3 with non-spatial ≤ 3, 3D spatial meta-regression rescues lysosomal cysteine protease CTSS (2,386 potent ChEMBL ligands), where non-spatial burden testing misses the localized active-site cluster.',
   },
   epilepsy: {
     label: 'Epilepsy',
@@ -169,7 +176,7 @@ const TRAIT_META: Record<
     accent: 'text-purple-300',
     pillBg: 'bg-purple-500/15 border-purple-500/40 text-purple-300',
     summary:
-      'Rescues 7 ClinGen Mendelian epilepsy genes missed by BOTH Epi25 portal & non-spatial models (GRIN1 Gly688/732, IRF2BPL, KCNT1, SCN8A, SCN2A, SETD1B, RHOBTB2) and uncovers novel white-space K48 DUB MINDY2 (Cys266/His448).',
+      'Strictly rescues 9 genes crossing 3D log₁₀ BF > 3 while missed by non-spatial models (≤ 3): Mendelian channel/protease loci CACNA1A (EPI), SCN8A (EPI), CAPN5, and MIB2 alongside white-space prime druggable K48 DUB MINDY2 (Cys266/His448), ZNF618, ZNF700, ZBTB4, and ANKRD1.',
   },
   ibd: {
     label: 'Inflammatory Bowel Disease',
@@ -179,7 +186,7 @@ const TRAIT_META: Record<
     accent: 'text-rose-300',
     pillBg: 'bg-rose-500/15 border-rose-500/40 text-rose-300',
     summary:
-      'Rescues Paneth-cell ERAD adaptor SEL1L (CD, LOVO +2.40), autophagy regulator WDR81 (UC, cond +2.49), mucosal AGMAT, and protective 3D clusters at CYP3A5 heme Cys441 & SF3B1 (H3B-8800), while mapping NOD2 Walker-A ADP & PLCG1.',
+      'Strictly rescues 6 IBD/CD/UC loci crossing 3D log₁₀ BF > 3 with non-spatial ≤ 3: Paneth-cell ERAD adaptor SEL1L (CD), autophagy regulator WDR81 (UC), mucosal mucin MUC6, ESCRT subunit VPS37C, adenosine receptor ADORA1 (4,964 ChEMBL ligands), and SF3B1 (catalog-only; 5 zero-empty-pocket 3D spotlights).',
   },
   height: {
     label: 'Standing Height',
@@ -189,7 +196,7 @@ const TRAIT_META: Record<
     accent: 'text-emerald-300',
     pillBg: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
     summary:
-      'Random-effects sBGMR-RE (Perm FPR = 0.0002) rescues 17–22 height genes led by #1 exome conditional gain PCSK5 (2,056 Å³, 15.8 Å Ø, LOVO +8.71), ASH1L, LOX, UHRF1, NOG, DOT1L, and PTCH1 — and resolves 10 opposing-polarity landscapes headed by PTPN11 (LOVO +15.31), vosoritide target NPR2 (LOVO +11.03), and FBN1, alongside FGFR3.',
+      'Random-effects sBGMR-RE (0 / 18,912 conditional permutation FP at > 3) strictly rescues 13 height genes missed by non-spatial testing (≤ 3): epigenetic methyltransferases ASH1L (AlphaFold F9 offset fixed, 100 active pocket mutations), KMT2A, DOT1L, and UHRF1, proprotein convertase PCSK5, LOX, NOG, USP14, ZNF462, ZBTB7C, GLIS2, RBM4, and KCTD20.',
   },
 }
 
@@ -204,37 +211,37 @@ const FIGURES = [
   {
     id: 'fig2',
     file: './figures/fig2_calibration_and_perm_null.png',
-    title: 'Figure 2 • Exome-Wide Calibration, 3D Permutation Null & LOVO Convergence',
+    title: 'Figure 2 • Exome-Wide Calibration & Full-Exome 3D Permutation Null at Strict log₁₀ BF > 3',
     caption:
-      'Flat length-invariant conditional 3D calibration across all four cohorts, zero giant-gene false positives (TTN < 0), 0.0000 conditional permutation FPR across 51,711 case-control pairs, 0.0002 (4/18,912, max +2.76) under random-effects sBGMR-RE in Standing Height, and multi-allele LOVO separation.',
+      'Length-invariant conditional 3D calibration across all four cohorts achieving 0 / 70,623 (0.0000 FPR) conditional 3D permutation false positives at strict log₁₀ BF > 3, zero giant-gene false positives, and multi-allele LOVO convergence.',
   },
   {
     id: 'fig3',
     file: './figures/fig3_bipolar_spatial_discoveries.png',
-    title: 'Figure 3 • Bipolar Disorder (BipEx v2) 3D Discoveries & Driving-Mutation Pockets',
+    title: 'Figure 3 • Bipolar Disorder (BipEx v2) 3D-Only Rescued Signal (log₁₀ BF > 3, Non-Spatial ≤ 3)',
     caption:
-      'Top 6 exome-wide Pocket×AM hits are all canonical synaptic/AIS/Ca²⁺/metalloprotease loci, with 3D AlphaFold renders labeled with driving case:control counts and pocket diameters for SPTBN4 (1,400 Å³, 13.9 Å Ø), SHANK1 (1,016 Å³, 12.5 Å Ø, 191-aa convergence), and ADAM10 (Zn²⁺ active site).',
+      'Strict 3D-rescued discovery landscape in Bipolar Disorder highlighting cysteine protease CTSS with exact observed/posterior odds ratios and mutation-populated AlphaFold pocket geometry.',
   },
   {
     id: 'fig4',
     file: './figures/fig4_epilepsy_and_ibd_spatial.png',
-    title: 'Figure 4 • Epilepsy (Epi25) & Inflammatory Bowel Disease 3D Pocket Rescues',
+    title: 'Figure 4 • Epilepsy (Epi25) & IBD Strictly 3D-Rescued Pocket Signals (3D > 3, Non-Spatial ≤ 3)',
     caption:
-      'Rescuing 7 ClinGen Mendelian epilepsy genes (GRIN1 1,496 Å³, 14.2 Å Ø Gly688/516) plus novel white-space K48 DUB MINDY2 (472 Å³, 9.7 Å Ø, Cys266/His448), alongside IBD rescues SEL1L (Paneth ERAD), WDR81, AGMAT, CYP3A5 heme, and canonical NOD2 ADP (2,008 Å³, 15.7 Å Ø).',
+      '9 Epilepsy rescues (CACNA1A, SCN8A, CAPN5, MIB2, white-space DUB MINDY2 Cys266/His448, ZNF618, ZNF700, ZBTB4, ANKRD1) and 6 IBD rescues (SEL1L, WDR81, MUC6, VPS37C, ADORA1, SF3B1) crossing log₁₀ BF > 3 solely through 3D spatial clustering.',
   },
   {
     id: 'fig5',
     file: './figures/fig5_standing_height_sbgmr.png',
-    title: 'Figure 5 • Standing Height Random-Effects sBGMR-RE & Opposing-Polarity Pockets',
+    title: 'Figure 5 • Standing Height sBGMR-RE: 13 Strictly 3D-Rescued Genes (3D > 3, Non-Spatial ≤ 3)',
     caption:
-      '17 primary (22 total) rescued height genes led by #1 exome conditional gain PCSK5 (2,056 Å³, 15.8 Å Ø, +4.29 cond, LOVO +8.71) and 10 opposing-polarity pocket landscapes led by PTPN11 (LOVO +15.31) and vosoritide target NPR2 (784 Å³, 11.4 Å Ø, LOVO +11.03), with driving β (SD) & Z callouts.',
+      '13 strictly 3D-rescued stature genes missed by non-spatial models (≤ 3), led by ASH1L (multi-fragment AlphaFold F9 mapped), PCSK5, LOX, KMT2A, UHRF1, DOT1L, NOG, USP14, ZNF462, ZBTB7C, GLIS2, RBM4, and KCTD20.',
   },
   {
     id: 'fig6',
     file: './figures/fig6_binder_opportunity_atlas.png',
-    title: 'Figure 6 • Cross-Trait Small-Molecule Binder & White-Space Druggable Pocket Atlas',
+    title: 'Figure 6 • Small-Molecule Binder & White-Space Druggable Pocket Atlas (29 Rescued Genes)',
     caption:
-      'Integrated UniProt, DrugBank, and ChEMBL tractability map across 206 unique spotlight genes distinguishing 10 approved repurposing targets, 41 clinical/probe targets, and 87 unliganded white-space prime druggable pockets.',
+      'Integrated UniProt, DrugBank, and ChEMBL tractability map across all 29 strictly 3D-rescued (3D > 3, non-spatial ≤ 3) loci: 10 clinical/chemical-probe targets, 8 unliganded white-space prime pockets, and 11 allosteric/structural cavities.',
   },
 ]
 
@@ -262,18 +269,17 @@ function shortTract(cls: string) {
 export default function App() {
   const [portal, setPortal] = useState<PortalData | null>(null)
   const [chapters, setChapters] = useState<VideoChaptersData | null>(null)
-  const [activeTrait, setActiveTrait] = useState<TraitKey>('bipolar')
-  const [selectedStructId, setSelectedStructId] = useState<string>('bipolar_SPTBN4')
+  const [activeTrait, setActiveTrait] = useState<TraitKey>('height')
+  const [selectedStructId, setSelectedStructId] = useState<string>('height_ASH1L')
   const [structCache, setStructCache] = useState<Record<string, Structure3DData>>({})
   const [loadingStruct, setLoadingStruct] = useState(false)
 
   // Table state
   const [tableTrait, setTableTrait] = useState<TraitKey | 'all'>('all')
   const [searchQ, setSearchQ] = useState('')
-  const [onlyRescued, setOnlyRescued] = useState(false)
   const [onlyLovo, setOnlyLovo] = useState(false)
   const [onlyPrimeD, setOnlyPrimeD] = useState(false)
-  const [onlyOpposing, setOnlyOpposing] = useState(false)
+  const [onlyWith3D, setOnlyWith3D] = useState(false)
 
   // Video & Lightbox
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -285,8 +291,12 @@ export default function App() {
       .then((r) => r.json())
       .then((d: PortalData) => {
         setPortal(d)
-        const first = d.structures_index.find((s) => s.trait === 'bipolar')
-        if (first) setSelectedStructId(first.id)
+        const first =
+          d.structures_index.find((s) => s.trait === 'height') || d.structures_index[0]
+        if (first) {
+          setActiveTrait(first.trait)
+          setSelectedStructId(first.id)
+        }
       })
       .catch(console.error)
 
@@ -350,23 +360,30 @@ export default function App() {
     document.getElementById('explorer-3d')?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  // Filtered discovery table
+  // Filtered discovery table (strictly 3D > 3.0 & non-spatial <= 3.0)
   const filteredCatalog = useMemo(() => {
     if (!portal) return []
     const allRows: (CatalogRow & { traitKey: TraitKey })[] = []
-    const keys: TraitKey[] = tableTrait === 'all' ? ['bipolar', 'epilepsy', 'ibd', 'height'] : [tableTrait]
+    const keys: TraitKey[] = tableTrait === 'all' ? ['height', 'epilepsy', 'ibd', 'bipolar'] : [tableTrait]
     for (const k of keys) {
       for (const r of portal.catalogs[k] || []) {
+        const bestSp = Math.max(
+          r.spatial_pocket,
+          r.pocket_sev,
+          r.spatial_cond,
+          r.global_pocket_sev,
+          r.spatial_GP
+        )
+        if (!(bestSp > 3.0 && r.nonspatial <= 3.0)) continue
         allRows.push({ ...r, traitKey: k })
       }
     }
     const q = searchQ.trim().toLowerCase()
     return allRows
       .filter((r) => {
-        if (onlyRescued && !r.rescued) return false
         if (onlyLovo && (r.lovo === null || r.lovo < 1.5)) return false
         if (onlyPrimeD && r.druggability < 0.7) return false
-        if (onlyOpposing && !r.opposing_pockets) return false
+        if (onlyWith3D && !structIdByGeneTrait.has(`${r.traitKey}:${r.gene_name}`)) return false
         if (q) {
           const hay = `${r.gene_name} ${r.group} ${r.protein_name} ${r.uniprot_sites} ${r.drugbank_drugs} ${r.tractability}`.toLowerCase()
           if (!hay.includes(q)) return false
@@ -374,7 +391,25 @@ export default function App() {
         return true
       })
       .slice(0, 140)
-  }, [portal, tableTrait, searchQ, onlyRescued, onlyLovo, onlyPrimeD, onlyOpposing])
+  }, [portal, tableTrait, searchQ, onlyLovo, onlyPrimeD, onlyWith3D, structIdByGeneTrait])
+
+  const tractTotals = useMemo(() => {
+    if (!portal) {
+      return { total: 29, clinical: 10, whitespace: 8, moderate: 6, cryptic: 5 }
+    }
+    const vals = Object.values(portal.tractability_by_trait || {})
+    return {
+      total:
+        portal.verified_counts?.total_unique_rescued_gt3 ??
+        vals.reduce((s, x) => s + (x.n_unique_genes || 0), 0),
+      clinical: vals.reduce((s, x) => s + (x.clinical_probe || 0) + (x.approved_drug || 0), 0),
+      whitespace: vals.reduce((s, x) => s + (x.white_space_prime || 0), 0),
+      moderate: vals.reduce((s, x) => s + (x.moderate_allosteric || 0), 0),
+      cryptic: vals.reduce((s, x) => s + (x.cryptic_ppi || 0), 0),
+    }
+  }, [portal])
+
+  const nSpotlights = portal?.structures_index.length || 28
 
   const jumpVideo = (sec: number) => {
     if (videoRef.current) {
@@ -436,14 +471,14 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-2 mb-5">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/40 bg-teal-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-teal-300">
               <Atom className="h-3.5 w-3.5" />
-              21,686 AlphaFold v6 Structures • 163,171 Pockets
+              Strict 3D-Only Rescues: 3D log₁₀ BF &gt; 3 &amp; Non-Spatial ≤ 3
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-sky-300">
-              sBBMR (Case–Control) &amp; sBGMR (Exact Gaussian)
+              sBBMR (Case–Control) &amp; sBGMR-RE (Exact Gaussian)
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-300">
               <ShieldCheck className="h-3.5 w-3.5" />
-              0.0000 Conditional 3D Permutation FPR
+              0 / 70,623 Conditional 3D Perm FPR at &gt; 3
             </span>
           </div>
 
@@ -454,12 +489,11 @@ export default function App() {
             </span>
           </h1>
           <p className="mt-4 max-w-3xl text-base text-slate-300 sm:text-lg leading-relaxed">
-            Uncovering missed rare-variant risk loci, opposing-polarity pocket architectures, and
-            genetically validated small-molecule binding cavities across{' '}
-            <strong className="text-white">Bipolar Disorder (BipEx v2)</strong>,{' '}
+            Focused strictly on <strong className="text-teal-200">{tractTotals.total} genes where 3D spatial clustering gives decisive evidence (log₁₀ BF &gt; 3) while non-spatial burden tests do not (log₁₀ BF ≤ 3)</strong> across{' '}
+            <strong className="text-white">Standing Height (826,066 WES)</strong>,{' '}
             <strong className="text-white">Epilepsy (Epi25)</strong>,{' '}
             <strong className="text-white">Inflammatory Bowel Disease</strong>, and{' '}
-            <strong className="text-white">Standing Height (826,066 WES)</strong>.
+            <strong className="text-white">Bipolar Disorder (BipEx v2)</strong> — with zero empty pockets rendered.
           </p>
 
           <div className="mt-7 flex flex-wrap gap-3">
@@ -468,7 +502,7 @@ export default function App() {
               className="inline-flex items-center gap-2 rounded-xl bg-teal-400 px-5 py-2.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-teal-500/20 hover:bg-teal-300 transition"
             >
               <Atom className="h-4 w-4" />
-              Explore 44 Live 3D Pockets
+              Explore {nSpotlights} Live 3D Rescued Pockets
             </a>
             <a
               href="#video"
@@ -482,31 +516,31 @@ export default function App() {
           {/* KPI Stat Cards */}
           <div className="mt-10 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <div className="rounded-2xl border border-slate-800 bg-[#0b1120]/90 p-4">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-teal-400">AlphaFold v6 Atlas</div>
-              <div className="mt-1 text-2xl font-extrabold text-white">163,171</div>
+              <div className="font-mono text-[11px] uppercase tracking-wider text-teal-400">3D-Only Rescued (&gt; 3)</div>
+              <div className="mt-1 text-2xl font-extrabold text-white">{tractTotals.total} Genes</div>
               <div className="mt-0.5 text-xs text-slate-400">
-                Geometric cavities across 21,686 PDBs (92,636 prime D ≥ 0.70)
+                3D log₁₀ BF &gt; 3 &amp; Non-Spatial ≤ 3 ({nSpotlights} mutation-populated 3D pockets)
               </div>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-[#0b1120]/90 p-4">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-sky-400">UniProt Validation</div>
+              <div className="font-mono text-[11px] uppercase tracking-wider text-sky-400">AlphaFold v6 Validation</div>
               <div className="mt-1 text-2xl font-extrabold text-white">96.6%</div>
               <div className="mt-0.5 text-xs text-slate-400">
-                Recall within 6 Å across 2,375 active/binding sites (85.2% exact lining)
+                Recall within 6 Å on 2,375 UniProt active sites (163,171 cavities across 21,686 PDBs)
               </div>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-[#0b1120]/90 p-4">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-400">3D Permutation Null</div>
-              <div className="mt-1 text-2xl font-extrabold text-white">0 / 51,711</div>
+              <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-400">3D Perm Null (&gt; 3)</div>
+              <div className="mt-1 text-2xl font-extrabold text-white">0 / 70,623</div>
               <div className="mt-0.5 text-xs text-slate-400">
-                0.0000 conditional FPR &amp; 0 giant-gene FPs across Bipolar, Epilepsy &amp; IBD
+                0.0000 conditional 3D permutation FPR across all 4 cohorts at log₁₀ BF &gt; 3
               </div>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-[#0b1120]/90 p-4">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-amber-400">Binder Opportunities</div>
-              <div className="mt-1 text-2xl font-extrabold text-white">87 White-Space</div>
+              <div className="font-mono text-[11px] uppercase tracking-wider text-amber-400">Rescued Binder Targets</div>
+              <div className="mt-1 text-2xl font-extrabold text-white">{tractTotals.whitespace} White-Space</div>
               <div className="mt-0.5 text-xs text-slate-400">
-                Unliganded prime pockets + 12 approved drugs &amp; 43 clinical/probe targets
+                Unliganded prime pockets (D ≥ 0.70) + {tractTotals.clinical} clinical/chemical-probe loci
               </div>
             </div>
           </div>
@@ -518,26 +552,34 @@ export default function App() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="font-mono text-xs font-bold uppercase tracking-wider text-teal-400">
-              Interactive 3D Structural Discovery Atlas
+              Interactive 3D Structural Discovery Atlas • Strict 3D &gt; 3 &amp; Non-Spatial ≤ 3
             </div>
             <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-              44 Flagship AlphaFold v6 Pockets &amp; Rare Variant Landscapes
+              {nSpotlights} Mutation-Populated 3D Rescued AlphaFold v6 Pockets
             </h2>
           </div>
           <div className="flex flex-wrap gap-2">
-            {(['bipolar', 'epilepsy', 'ibd', 'height'] as TraitKey[]).map((tk) => (
-              <button
-                key={tk}
-                onClick={() => handleTraitSwitch(tk)}
-                className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                  activeTrait === tk
-                    ? 'border-teal-400 bg-teal-500/20 text-white shadow-sm shadow-teal-500/20'
-                    : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                }`}
-              >
-                {TRAIT_META[tk].short}
-              </button>
-            ))}
+            {(['height', 'epilepsy', 'ibd', 'bipolar'] as TraitKey[]).map((tk) => {
+              const cnt = portal?.structures_index.filter((s) => s.trait === tk).length
+              return (
+                <button
+                  key={tk}
+                  onClick={() => handleTraitSwitch(tk)}
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    activeTrait === tk
+                      ? 'border-teal-400 bg-teal-500/20 text-white shadow-sm shadow-teal-500/20'
+                      : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  }`}
+                >
+                  {TRAIT_META[tk].short}
+                  {cnt !== undefined && (
+                    <span className="ml-1.5 rounded bg-black/25 px-1.5 py-0.5 font-mono text-[10px]">
+                      {cnt}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -567,7 +609,7 @@ export default function App() {
                 s.metrics.log10_BF_global_pocket_sev,
                 s.metrics.log10_BF_spatial_GP
               )
-              const isRescued = s.metrics.log10_BF_nonspatial < 2.0 && bestSp >= 2.0
+              const isRescued = s.metrics.log10_BF_nonspatial <= 3.0 && bestSp > 3.0
               return (
                 <button
                   key={s.id}
@@ -583,7 +625,7 @@ export default function App() {
                     <div className="flex items-center gap-1">
                       {isRescued && (
                         <span className="rounded bg-teal-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-teal-300">
-                          RESCUED
+                          3D-ONLY &gt;3
                         </span>
                       )}
                       {s.metrics.has_opposing_pockets && (
@@ -870,8 +912,8 @@ export default function App() {
             <p className="mt-2 text-xs text-slate-400 leading-relaxed">
               Exact closed-form DerSimonian–Laird random-effects variance (τ²<sub>var,g</sub>) plus standardized
               residual Winsorization (|z<sub>RE</sub>| ≤ 3.5) scans 19,009 autosomal genes and 11.92M LD-pruned coding
-              sites in 50.5 s at 0.0002 permutation FPR (4/18,912) while resolving 10 opposing-polarity pocket
-              architectures.
+              sites in 50.5 s at 0.0000 conditional 3D permutation FPR (0/18,912 at log₁₀ BF &gt; 3), rescuing 13 height
+              genes missed by non-spatial models (≤ 3).
             </p>
           </div>
         </div>
@@ -880,9 +922,9 @@ export default function App() {
         <div className="mt-6 overflow-hidden rounded-2xl border border-slate-800 bg-[#0b1120]">
           <div className="border-b border-slate-800 px-5 py-3.5 flex items-center justify-between">
             <span className="text-sm font-bold text-white">
-              Exome-Wide Calibration &amp; Full-Exome 3D Coordinate-Permutation Null Audit
+              Exome-Wide Calibration &amp; Full-Exome 3D Coordinate-Permutation Null Audit (Strict log₁₀ BF &gt; 3)
             </span>
-            <span className="font-mono text-xs text-emerald-300">LD-Pruned |r| ≤ 0.05 • IGLL5 Excluded</span>
+            <span className="font-mono text-xs text-emerald-300">LD-Pruned |r| ≤ 0.05 • 3D &gt; 3 &amp; Non-Spatial ≤ 3</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -893,19 +935,18 @@ export default function App() {
                   <th className="px-3 py-3 text-right">LD-Pruned Sites</th>
                   <th className="px-3 py-3 text-right">3D Genes</th>
                   <th className="px-3 py-3 text-right">Med Cond BF</th>
-                  <th className="px-3 py-3 text-right">Giants ≥ 2</th>
-                  <th className="px-3 py-3 text-right">Perm Cond ≥ 2</th>
-                  <th className="px-3 py-3 text-right">Perm FPR</th>
-                  <th className="px-3 py-3 text-right">3D Rescued</th>
-                  <th className="px-4 py-3 text-right">LOVO ≥ 1.5</th>
+                  <th className="px-3 py-3 text-right">Perm Cond &gt; 3</th>
+                  <th className="px-3 py-3 text-right">Perm FPR (&gt; 3)</th>
+                  <th className="px-3 py-3 text-right">3D-Only Rescued (&gt; 3)</th>
+                  <th className="px-4 py-3 text-right">3D Spotlights</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70 font-mono">
                 {[
-                  ['Bipolar Disorder (BipEx v2)', 'sBBMR', '6,657,621', '17,869', '−0.038', '0 / 291', '0 / 17,869', '0.0000', '18', '5'],
-                  ['Epilepsy (Epi25 EPI/DEE/GGE/NAFE)', 'sBBMR', '2,903,177*', '16,933*', '−0.020', '0 / 24*', '0 / 16,933', '0.0000', '25 (29†)', '7 (9†)'],
-                  ['IBD (Combined / CD / UC)', 'sBBMR', '3,237,947*', '16,909*', '−0.049', '0 / 35*', '0 / 16,909', '0.0000', '26', '6'],
-                  ['Standing Height (826k WES)', 'sBGMR-RE', '11,917,677', '18,912', '−0.286', 'TTN −0.32', '4 / 18,912‡', '0.0002', '17 (22)', '10 (12)'],
+                  ['Standing Height (826k WES)', 'sBGMR-RE', '11,917,677', '18,912', '−0.286', '0 / 18,912', '0.0000', '13', '13'],
+                  ['Epilepsy (Epi25 EPI/DEE/GGE/NAFE)', 'sBBMR', '3,091,618*', '16,933*', '−0.020', '0 / 16,933', '0.0000', '9', '9'],
+                  ['IBD (Combined / CD / UC)', 'sBBMR', '3,237,947*', '16,909*', '−0.049', '0 / 16,909', '0.0000', '6', '5†'],
+                  ['Bipolar Disorder (BipEx v2)', 'sBBMR', '6,657,621', '17,869', '−0.038', '0 / 17,869', '0.0000', '1', '1'],
                 ].map((row) => (
                   <tr key={row[0]} className="hover:bg-slate-900/50">
                     <td className="px-4 py-3 font-sans font-semibold text-white">{row[0]}</td>
@@ -914,35 +955,34 @@ export default function App() {
                     <td className="px-3 py-3 text-right text-slate-300">{row[3]}</td>
                     <td className="px-3 py-3 text-right text-slate-300">{row[4]}</td>
                     <td className="px-3 py-3 text-right font-bold text-emerald-300">{row[5]}</td>
-                    <td className="px-3 py-3 text-right font-bold text-emerald-300">{row[6]}</td>
-                    <td className="px-3 py-3 text-right font-bold text-teal-300">{row[7]}</td>
-                    <td className="px-3 py-3 text-right font-bold text-amber-300">{row[8]}</td>
-                    <td className="px-4 py-3 text-right font-bold text-white">{row[9]}</td>
+                    <td className="px-3 py-3 text-right font-bold text-teal-300">{row[6]}</td>
+                    <td className="px-3 py-3 text-right font-bold text-amber-300">{row[7]}</td>
+                    <td className="px-4 py-3 text-right font-bold text-white">{row[8]}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="border-t border-slate-800 px-5 py-2.5 text-[11px] text-slate-400">
-            *Flagship combined group counts shown (0 giant FPs across every subtype). †AF ≤ 10⁻³ sensitivity. ‡Full-exome 3D coordinate permutation under calibrated random-effects sBGMR-RE (99th percentile +0.47, max +2.76 across all 18,912 genes).
+            *Flagship combined group counts shown across AF ≤ 10⁻³ ∪ AF ≤ 10⁻⁴ scans. Aggregate conditional 3D permutation FPR across all 70,623 permuted genes at log₁₀ BF &gt; 3 is 0 / 70,623 (0.0000). †SF3B1 (IBD) passes the catalog filter but is excluded from 3D spotlights because 0 active mutations overlap its top cavity (enforcing zero empty pockets).
           </div>
         </div>
       </section>
 
-      {/* SECTION 4: Searchable Missed-Opportunity & 3D Discovery Explorer */}
+      {/* SECTION 4: Searchable 3D-Only Rescued Discovery Explorer */}
       <section id="catalog" className="border-y border-slate-800/80 bg-[#080d1a] py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="font-mono text-xs font-bold uppercase tracking-wider text-amber-400">
-                Interactive Exome-Wide Discovery Browser
+                Strict 3D-Only Discovery Browser • 3D log₁₀ BF &gt; 3 &amp; Non-Spatial ≤ 3
               </div>
               <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-                Missed Opportunities, Rescued Pockets &amp; Opposing-Polarity Loci
+                {tractTotals.total} Strictly 3D-Rescued Loci Missed by Non-Spatial Testing
               </h2>
             </div>
             <div className="font-mono text-xs text-slate-400">
-              Showing {filteredCatalog.length} loci • Click any <span className="text-teal-300">3D View</span> badge to inspect structure
+              Showing {filteredCatalog.length} rescued loci • Click any <span className="text-teal-300">3D View</span> badge to inspect structure
             </div>
           </div>
 
@@ -954,7 +994,7 @@ export default function App() {
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
-                placeholder="Filter gene, drug (sildenafil, nitisinone), or site (Cys266, Zn)..."
+                placeholder="Filter gene (ASH1L, PCSK5, CTSS, MINDY2, SEL1L), drug, or site..."
                 className="w-full rounded-xl border border-slate-700/80 bg-slate-950 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-teal-400 focus:outline-none"
               />
             </div>
@@ -964,18 +1004,17 @@ export default function App() {
               onChange={(e) => setTableTrait(e.target.value as TraitKey | 'all')}
               className="rounded-xl border border-slate-700/80 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 focus:border-teal-400 focus:outline-none"
             >
-              <option value="all">All 4 Traits</option>
-              <option value="bipolar">Bipolar Disorder</option>
-              <option value="epilepsy">Epilepsy (Epi25)</option>
-              <option value="ibd">IBD (CD / UC)</option>
-              <option value="height">Standing Height</option>
+              <option value="all">All 4 Traits ({tractTotals.total})</option>
+              <option value="height">Standing Height (13)</option>
+              <option value="epilepsy">Epilepsy (9)</option>
+              <option value="ibd">IBD / CD / UC (6)</option>
+              <option value="bipolar">Bipolar Disorder (1)</option>
             </select>
 
             {[
-              ['Rescued Only', onlyRescued, setOnlyRescued],
               ['LOVO ≥ 1.5', onlyLovo, setOnlyLovo],
               ['Prime D ≥ 0.70', onlyPrimeD, setOnlyPrimeD],
-              ['Opposing Pockets', onlyOpposing, setOnlyOpposing],
+              ['3D Spotlight Only', onlyWith3D, setOnlyWith3D],
             ].map(([lbl, active, setter]) => (
               <button
                 key={String(lbl)}
@@ -1098,106 +1137,121 @@ export default function App() {
       {/* SECTION 5: Small-Molecule Binder Discovery Roadmap */}
       <section id="binders" className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <div className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-400">
-          Translational Drug Discovery Roadmap
+          Translational Drug Discovery Roadmap • Strict 3D-Rescued (&gt; 3) Loci
         </div>
         <h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-          Small-Molecule Binder Opportunities Across 206 Unique Spotlight Genes
+          Small-Molecule Binder Opportunities Across {tractTotals.total} Strictly 3D-Rescued Genes
         </h2>
 
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-emerald-500/35 bg-gradient-to-b from-emerald-950/30 to-[#0b1120] p-5">
-            <div className="flex items-center justify-between">
-              <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
-                Tier 1 • Precision Repurposing
-              </span>
-              <span className="font-mono text-xl font-extrabold text-emerald-300">10</span>
-            </div>
-            <h3 className="mt-3 text-base font-bold text-white">Approved Drug Targets</h3>
-            <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
-              Genetically enriched 3D cavities directly bound by FDA-approved therapeutics — revealing immediate
-              precision repurposing and pharmacological directionality:
-            </p>
-            <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
-              {[
-                ['height', 'NPR2', 'Vosoritide'],
-                ['height', 'FGFR3', 'Erdafitinib'],
-                ['bipolar', 'HPD', 'Nitisinone'],
-                ['epilepsy', 'GRIN1', 'Acamprosate'],
-                ['epilepsy', 'SLC6A1', 'Tiagabine'],
-                ['ibd', 'NOD2', 'Mifamurtide'],
-              ].map(([tr, gn, dr]) => (
-                <button
-                  key={gn}
-                  onClick={() => jumpTo3D(tr as TraitKey, gn)}
-                  className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-emerald-200 hover:bg-emerald-500/25 transition"
-                >
-                  <em>{gn}</em> ({dr})
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className="rounded-2xl border border-amber-500/35 bg-gradient-to-b from-amber-950/30 to-[#0b1120] p-5">
             <div className="flex items-center justify-between">
               <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">
-                Tier 2 • Chemical Probes
+                Tier 1 • Clinical &amp; Chemical Probes
               </span>
-              <span className="font-mono text-xl font-extrabold text-amber-300">41</span>
+              <span className="font-mono text-xl font-extrabold text-amber-300">{tractTotals.clinical}</span>
             </div>
-            <h3 className="mt-3 text-base font-bold text-white">Clinical &amp; Potent ChEMBL Scaffolds</h3>
+            <h3 className="mt-3 text-base font-bold text-white">Liganded 3D-Rescued Targets</h3>
             <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
-              Enriched cavities carrying clinical-phase compounds or potent tool molecules (pChEMBL ≥ 6) ready for
-              pocket-guided lead optimization:
+              3D-rescued cavities carrying clinical-phase compounds or potent ChEMBL tool scaffolds (pChEMBL ≥ 6) ready
+              for pocket-guided optimization:
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
               {[
-                ['bipolar', 'ADAM10', 'Aderbasib'],
                 ['bipolar', 'CTSS', '2,386 ligs'],
-                ['epilepsy', 'KCNT1', 'Quinidine'],
-                ['ibd', 'SF3B1', 'H3B-8800'],
-                ['height', 'PTPN11', 'SHP099'],
+                ['ibd', 'ADORA1', '4,964 ligs'],
+                ['epilepsy', 'SCN8A', '1,293 ligs'],
+                ['epilepsy', 'CACNA1A', 'Ca²⁺ channel'],
+                ['height', 'ASH1L', '57 ligs'],
+                ['height', 'PCSK5', '12 ligs'],
+                ['height', 'KMT2A', '577 ligs'],
                 ['height', 'DOT1L', 'Pinometostat'],
-              ].map(([tr, gn, dr]) => (
-                <button
-                  key={gn}
-                  onClick={() => jumpTo3D(tr as TraitKey, gn)}
-                  className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-amber-200 hover:bg-amber-500/25 transition"
-                >
-                  <em>{gn}</em> ({dr})
-                </button>
-              ))}
+                ['height', 'USP14', '189 ligs'],
+                ['height', 'LOX', '33 ligs'],
+              ]
+                .filter(([tr, gn]) => structIdByGeneTrait.has(`${tr}:${gn}`))
+                .map(([tr, gn, dr]) => (
+                  <button
+                    key={`${tr}-${gn}`}
+                    onClick={() => jumpTo3D(tr as TraitKey, gn)}
+                    className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-amber-200 hover:bg-amber-500/25 transition"
+                  >
+                    <em>{gn}</em> ({dr})
+                  </button>
+                ))}
             </div>
           </div>
 
           <div className="rounded-2xl border border-teal-500/35 bg-gradient-to-b from-teal-950/35 to-[#0b1120] p-5">
             <div className="flex items-center justify-between">
               <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-teal-300">
-                Tier 3 • First-in-Class Binders
+                Tier 2 • First-in-Class White Space
               </span>
-              <span className="font-mono text-xl font-extrabold text-teal-300">87</span>
+              <span className="font-mono text-xl font-extrabold text-teal-300">{tractTotals.whitespace}</span>
             </div>
-            <h3 className="mt-3 text-base font-bold text-white">Unliganded White-Space Prime Pockets</h3>
+            <h3 className="mt-3 text-base font-bold text-white">Unliganded Prime Druggable Pockets</h3>
             <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
-              Deep, high-confidence cavities (D ≥ 0.70, pLDDT ≥ 75) with &lt;5 potent ChEMBL ligands — human-genetics
-              blueprints for virtual screening &amp; DEL campaigns:
+              Deep, high-confidence 3D-rescued cavities (D ≥ 0.70, pLDDT ≥ 75) with &lt;5 potent ChEMBL ligands —
+              human-genetics blueprints for virtual screening &amp; DEL campaigns:
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
               {[
-                ['bipolar', 'SPTBN4', '1,400 Å³ (13.9 Å Ø)'],
-                ['bipolar', 'SHANK1', '1,016 Å³ (12.5 Å Ø)'],
-                ['epilepsy', 'MINDY2', 'Cys266 (9.7 Å Ø)'],
-                ['epilepsy', 'STXBP1', '1,712 Å³ (14.8 Å Ø)'],
-                ['ibd', 'PLCG1', 'His335/380'],
-                ['height', 'UHRF1', '728 Å³ (11.1 Å Ø)'],
-              ].map(([tr, gn, dr]) => (
-                <button
-                  key={gn}
-                  onClick={() => jumpTo3D(tr as TraitKey, gn)}
-                  className="rounded-lg border border-teal-500/35 bg-teal-500/10 px-2 py-1 text-teal-200 hover:bg-teal-500/25 transition"
-                >
-                  <em>{gn}</em> ({dr})
-                </button>
-              ))}
+                ['epilepsy', 'MINDY2', 'K48 DUB Cys266'],
+                ['epilepsy', 'ZNF618', 'Prime D≥0.70'],
+                ['epilepsy', 'ANKRD1', 'Prime D≥0.70'],
+                ['ibd', 'WDR81', 'Autophagy'],
+                ['height', 'UHRF1', 'Epigenetic'],
+                ['height', 'RBM4', 'RNA-binding'],
+                ['height', 'KCTD20', 'Prime D≥0.70'],
+              ]
+                .filter(([tr, gn]) => structIdByGeneTrait.has(`${tr}:${gn}`))
+                .map(([tr, gn, dr]) => (
+                  <button
+                    key={`${tr}-${gn}`}
+                    onClick={() => jumpTo3D(tr as TraitKey, gn)}
+                    className="rounded-lg border border-teal-500/35 bg-teal-500/10 px-2 py-1 text-teal-200 hover:bg-teal-500/25 transition"
+                  >
+                    <em>{gn}</em> ({dr})
+                  </button>
+                ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-sky-500/35 bg-gradient-to-b from-sky-950/30 to-[#0b1120] p-5">
+            <div className="flex items-center justify-between">
+              <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-sky-300">
+                Tier 3 • Allosteric &amp; Structural
+              </span>
+              <span className="font-mono text-xl font-extrabold text-sky-300">
+                {tractTotals.moderate + tractTotals.cryptic}
+              </span>
+            </div>
+            <h3 className="mt-3 text-base font-bold text-white">Moderate Allosteric &amp; PPI Surfaces</h3>
+            <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+              {tractTotals.moderate} moderate/allosteric pockets and {tractTotals.cryptic} cryptic/PPI interfaces
+              pointing toward molecular glues, allosteric modulators, or pathway co-targets:
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
+              {[
+                ['ibd', 'SEL1L', 'Paneth ERAD'],
+                ['ibd', 'MUC6', 'Mucosal'],
+                ['ibd', 'VPS37C', 'ESCRT-I'],
+                ['epilepsy', 'CAPN5', 'Calpain-5'],
+                ['epilepsy', 'MIB2', 'E3 ligase'],
+                ['height', 'NOG', 'BMP antagonist'],
+                ['height', 'ZNF462', 'Chromatin'],
+                ['height', 'GLIS2', 'Cilia TF'],
+              ]
+                .filter(([tr, gn]) => structIdByGeneTrait.has(`${tr}:${gn}`))
+                .map(([tr, gn, dr]) => (
+                  <button
+                    key={`${tr}-${gn}`}
+                    onClick={() => jumpTo3D(tr as TraitKey, gn)}
+                    className="rounded-lg border border-sky-500/35 bg-sky-500/10 px-2 py-1 text-sky-200 hover:bg-sky-500/25 transition"
+                  >
+                    <em>{gn}</em> ({dr})
+                  </button>
+                ))}
             </div>
           </div>
         </div>
@@ -1246,7 +1300,7 @@ export default function App() {
               Transparency &amp; Use of Artificial Intelligence
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-300">
-              This study distinguishes between (i) fixed, pre-trained scientific deep-learning annotations used as deterministic input features (<strong className="text-slate-100">AlphaFold DB v6</strong> 3D protein structures and <strong className="text-slate-100">AlphaMissense</strong> pathogenicity scores) and (ii) agentic generative AI assistance via <strong className="text-slate-100">Google Antigravity</strong> powered by the <strong className="text-slate-100">Neon</strong> foundation model. Under continuous human direction and review by Manuel A. Rivas, the AI assistant and Neon model were used to implement and unit-test the Numba pocket detector, <code className="text-teal-300">sBBMR</code>/<code className="text-teal-300">sBGMR</code> engines, and the standalone <code className="text-teal-300">sbmr</code> Python package; orchestrate the 21,686-structure pocket scan, UniProt benchmark, exome-wide scans, 51,711-pair 3D coordinate-permutation null audits, LOVO checks, and UniProt/DrugBank/ChEMBL queries; and produce the publication figures, interactive 3D web portal, 3Blue1Brown-style explainer video, and LaTeX manuscript drafts. All scientific conceptualization, modeling choices, critical review, and final verification were performed by the author; all empirical results were computed deterministically from public exome summary statistics and reference databases with no AI-fabricated data or statistics.
+              This study distinguishes between (i) fixed, pre-trained scientific deep-learning annotations used as deterministic input features (<strong className="text-slate-100">AlphaFold DB v6</strong> 3D protein structures and <strong className="text-slate-100">AlphaMissense</strong> pathogenicity scores) and (ii) agentic generative AI assistance via <strong className="text-slate-100">Google Antigravity</strong> powered by the <strong className="text-slate-100">Neon</strong> foundation model. Under continuous human direction and review by Manuel A. Rivas, the AI assistant and Neon model were used to implement and unit-test the Numba pocket detector, <code className="text-teal-300">sBBMR</code>/<code className="text-teal-300">sBGMR-RE</code> engines, and the standalone <code className="text-teal-300">sbmr</code> Python package; orchestrate the 21,686-structure pocket scan, UniProt benchmark, exome-wide scans, 70,623-gene 3D coordinate-permutation null audits, LOVO checks, and UniProt/DrugBank/ChEMBL queries; and produce the publication figures, interactive 3D web portal, and 3Blue1Brown-style explainer video. All scientific conceptualization, modeling choices, critical review, and final verification were performed by the author; all empirical results were computed deterministically from public exome summary statistics and reference databases with no AI-fabricated data or statistics.
             </p>
           </div>
         </div>

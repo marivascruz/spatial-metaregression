@@ -1,4 +1,6 @@
 {
+  "bf_threshold": 3.0,
+  "filter_rule": "best_sp > 3.0 AND log10_BF_nonspatial <= 3.0 (strictly 3D-rescued signals)",
   "atlas": {
     "n_pdbs_processed": 21686,
     "n_unique_genes": 19282,
@@ -85,7 +87,16 @@
         "perm_n_spatial_GP_ge2": 4,
         "perm_fpr_spatial_pocket_ge2": 5.6e-05,
         "perm_fpr_spatial_cond_ge2": 0.0,
-        "perm_fpr_global_pock_sev_cond_ge2": 0.000112
+        "perm_fpr_global_pock_sev_cond_ge2": 0.000112,
+        "perm_n_spatial_pocket_gt3": 0,
+        "perm_n_spatial_cond_gt3": 0,
+        "perm_n_global_pock_sev_cond_gt3": 1,
+        "perm_n_spatial_GP_gt3": 0,
+        "perm_n_rescued_gt3": 2,
+        "perm_fpr_spatial_pocket_gt3": 0.0,
+        "perm_fpr_spatial_cond_gt3": 0.0,
+        "perm_fpr_global_pock_sev_cond_gt3": 5.6e-05,
+        "perm_fpr_rescued_gt3": 0.000112
       },
       "total_elapsed_sec": 952.9
     },
@@ -254,7 +265,13 @@
         "perm_n_global_pock_sev_cond_ge2": 0,
         "perm_fpr_spatial_pocket_ge2": 0.000118,
         "perm_fpr_spatial_cond_ge2": 0.0,
-        "perm_fpr_global_pock_sev_cond_ge2": 0.0
+        "perm_fpr_global_pock_sev_cond_ge2": 0.0,
+        "perm_n_spatial_cond_gt3": 0,
+        "perm_fpr_spatial_cond_gt3": 0.0,
+        "perm_n_spatial_pocket_gt3": 0,
+        "perm_fpr_spatial_pocket_gt3": 0.0,
+        "perm_n_global_pock_sev_cond_gt3": 0,
+        "perm_fpr_global_pock_sev_cond_gt3": 0.0
       }
     },
     "ibd": {
@@ -397,7 +414,13 @@
         "perm_n_global_pock_sev_cond_ge2": 1,
         "perm_fpr_spatial_pocket_ge2": 0.0,
         "perm_fpr_spatial_cond_ge2": 0.0,
-        "perm_fpr_global_pock_sev_cond_ge2": 5.9e-05
+        "perm_fpr_global_pock_sev_cond_ge2": 5.9e-05,
+        "perm_n_spatial_cond_gt3": 0,
+        "perm_fpr_spatial_cond_gt3": 0.0,
+        "perm_n_spatial_pocket_gt3": 0,
+        "perm_fpr_spatial_pocket_gt3": 0.0,
+        "perm_n_global_pock_sev_cond_gt3": 0,
+        "perm_fpr_global_pock_sev_cond_gt3": 0.0
       }
     },
     "height": {
@@ -471,118 +494,185 @@
         "perm_fpr_spatial_pocket_ge2": 0.001163,
         "perm_fpr_spatial_cond_ge2": 0.000212,
         "perm_fpr_spatial_cond_ge2_lovo15": 0.000212,
-        "perm_fpr_global_pock_sev_cond_ge2": 0.000159
+        "perm_fpr_global_pock_sev_cond_ge2": 0.000159,
+        "perm_n_spatial_pocket_gt3": 9,
+        "perm_n_spatial_cond_gt3": 0,
+        "perm_n_global_pock_sev_cond_gt3": 0,
+        "perm_n_spatial_GP_gt3": 1,
+        "perm_n_rescued_gt3": 3,
+        "perm_fpr_spatial_pocket_gt3": 0.000476,
+        "perm_fpr_spatial_cond_gt3": 0.0,
+        "perm_fpr_global_pock_sev_cond_gt3": 0.0,
+        "perm_fpr_rescued_gt3": 0.000159
       },
       "total_elapsed_sec": 244.4
     }
   },
   "verified_counts": {
+    "threshold": "log10_BF_best_spatial > 3.0 AND log10_BF_nonspatial <= 3.0",
+    "total_unique_rescued_gt3": 29,
+    "unique_rescued_by_trait_gt3": {
+      "bipolar": 1,
+      "epilepsy": 9,
+      "ibd": 6,
+      "height": 13
+    },
     "bipex_af001": {
       "n_genes": 18034,
-      "n_nonsp_ge2": 21,
-      "n_uni3d_ge2": 19,
-      "n_best_sp_ge2": 23,
-      "n_rescued_any_spatial_ge2": 18,
-      "n_rescued_lovo_ge15": 5,
+      "n_nonsp_gt3": 11,
+      "n_uni3d_gt3": 11,
+      "n_best_sp_gt3": 2,
+      "n_rescued_any_spatial_gt3": 1,
+      "n_rescued_lovo_gt3": 1,
+      "n_nonsp_ge2": 11,
+      "n_uni3d_ge2": 11,
+      "n_best_sp_ge2": 2,
+      "n_rescued_any_spatial_ge2": 1,
+      "n_rescued_lovo_ge15": 1,
       "n_opposing_pockets": 0
     },
     "bipex_af0001": {
       "n_genes": 18013,
-      "n_nonsp_ge2": 20,
-      "n_uni3d_ge2": 19,
-      "n_best_sp_ge2": 20,
-      "n_rescued_any_spatial_ge2": 15,
-      "n_rescued_lovo_ge15": 3,
+      "n_nonsp_gt3": 10,
+      "n_uni3d_gt3": 10,
+      "n_best_sp_gt3": 3,
+      "n_rescued_any_spatial_gt3": 1,
+      "n_rescued_lovo_gt3": 1,
+      "n_nonsp_ge2": 10,
+      "n_uni3d_ge2": 10,
+      "n_best_sp_ge2": 3,
+      "n_rescued_any_spatial_ge2": 1,
+      "n_rescued_lovo_ge15": 1,
       "n_opposing_pockets": 0
     },
     "epi25_af0001_all": {
       "n_genes": 17101,
-      "n_nonsp_ge2": 35,
-      "n_uni3d_ge2": 35,
-      "n_best_sp_ge2": 36,
-      "n_rescued_any_spatial_ge2": 25,
-      "n_rescued_lovo_ge15": 7,
+      "n_nonsp_gt3": 16,
+      "n_uni3d_gt3": 17,
+      "n_best_sp_gt3": 9,
+      "n_rescued_any_spatial_gt3": 4,
+      "n_rescued_lovo_gt3": 3,
+      "n_nonsp_ge2": 16,
+      "n_uni3d_ge2": 17,
+      "n_best_sp_ge2": 9,
+      "n_rescued_any_spatial_ge2": 4,
+      "n_rescued_lovo_ge15": 3,
       "n_opposing_pockets": 0
     },
     "epi25_af001_all": {
       "n_genes": 17190,
-      "n_nonsp_ge2": 32,
-      "n_uni3d_ge2": 35,
-      "n_best_sp_ge2": 38,
-      "n_rescued_any_spatial_ge2": 29,
-      "n_rescued_lovo_ge15": 9,
+      "n_nonsp_gt3": 15,
+      "n_uni3d_gt3": 15,
+      "n_best_sp_gt3": 11,
+      "n_rescued_any_spatial_gt3": 7,
+      "n_rescued_lovo_gt3": 2,
+      "n_nonsp_ge2": 15,
+      "n_uni3d_ge2": 15,
+      "n_best_sp_ge2": 11,
+      "n_rescued_any_spatial_ge2": 7,
+      "n_rescued_lovo_ge15": 2,
       "n_opposing_pockets": 0
     },
     "ibd_af001_all": {
       "n_genes": 17033,
-      "n_nonsp_ge2": 42,
-      "n_uni3d_ge2": 38,
-      "n_best_sp_ge2": 34,
-      "n_rescued_any_spatial_ge2": 26,
-      "n_rescued_lovo_ge15": 6,
+      "n_nonsp_gt3": 16,
+      "n_uni3d_gt3": 17,
+      "n_best_sp_gt3": 6,
+      "n_rescued_any_spatial_gt3": 4,
+      "n_rescued_lovo_gt3": 2,
+      "n_nonsp_ge2": 16,
+      "n_uni3d_ge2": 17,
+      "n_best_sp_ge2": 6,
+      "n_rescued_any_spatial_ge2": 4,
+      "n_rescued_lovo_ge15": 2,
       "n_opposing_pockets": 0
     },
     "ibd_af0001_all": {
       "n_genes": 17007,
-      "n_nonsp_ge2": 31,
-      "n_uni3d_ge2": 28,
-      "n_best_sp_ge2": 24,
-      "n_rescued_any_spatial_ge2": 20,
-      "n_rescued_lovo_ge15": 4,
+      "n_nonsp_gt3": 10,
+      "n_uni3d_gt3": 10,
+      "n_best_sp_gt3": 4,
+      "n_rescued_any_spatial_gt3": 4,
+      "n_rescued_lovo_gt3": 3,
+      "n_nonsp_ge2": 10,
+      "n_uni3d_ge2": 10,
+      "n_best_sp_ge2": 4,
+      "n_rescued_any_spatial_ge2": 4,
+      "n_rescued_lovo_ge15": 3,
       "n_opposing_pockets": 0
     },
     "height_af001": {
       "n_genes": 19004,
-      "n_nonsp_ge2": 228,
-      "n_uni3d_ge2": 223,
-      "n_best_sp_ge2": 83,
-      "n_rescued_any_spatial_ge2": 22,
-      "n_rescued_lovo_ge15": 12,
-      "n_opposing_pockets": 10
+      "n_nonsp_gt3": 171,
+      "n_uni3d_gt3": 168,
+      "n_best_sp_gt3": 46,
+      "n_rescued_any_spatial_gt3": 11,
+      "n_rescued_lovo_gt3": 11,
+      "n_nonsp_ge2": 171,
+      "n_uni3d_ge2": 168,
+      "n_best_sp_ge2": 46,
+      "n_rescued_any_spatial_ge2": 11,
+      "n_rescued_lovo_ge15": 11,
+      "n_opposing_pockets": 0
     },
     "height_af0001": {
       "n_genes": 19004,
-      "n_nonsp_ge2": 221,
-      "n_uni3d_ge2": 217,
-      "n_best_sp_ge2": 71,
-      "n_rescued_any_spatial_ge2": 22,
-      "n_rescued_lovo_ge15": 13,
-      "n_opposing_pockets": 5
+      "n_nonsp_gt3": 162,
+      "n_uni3d_gt3": 159,
+      "n_best_sp_gt3": 39,
+      "n_rescued_any_spatial_gt3": 10,
+      "n_rescued_lovo_gt3": 9,
+      "n_nonsp_ge2": 162,
+      "n_uni3d_ge2": 159,
+      "n_best_sp_ge2": 39,
+      "n_rescued_any_spatial_ge2": 10,
+      "n_rescued_lovo_ge15": 9,
+      "n_opposing_pockets": 0
     }
   },
   "tractability_by_trait": {
     "bipolar": {
-      "n_unique_genes": 42,
-      "approved_drug": 2,
-      "clinical_probe": 7,
-      "white_space_prime": 20,
-      "moderate_allosteric": 9,
-      "cryptic_ppi": 4
+      "n_unique_genes": 1,
+      "approved_drug": 0,
+      "clinical_probe": 1,
+      "white_space_prime": 0,
+      "moderate_allosteric": 0,
+      "cryptic_ppi": 0
     },
     "epilepsy": {
-      "n_unique_genes": 58,
-      "approved_drug": 2,
-      "clinical_probe": 14,
-      "white_space_prime": 26,
-      "moderate_allosteric": 10,
-      "cryptic_ppi": 6
+      "n_unique_genes": 9,
+      "approved_drug": 0,
+      "clinical_probe": 2,
+      "white_space_prime": 3,
+      "moderate_allosteric": 1,
+      "cryptic_ppi": 3
     },
     "ibd": {
-      "n_unique_genes": 55,
-      "approved_drug": 2,
-      "clinical_probe": 8,
-      "white_space_prime": 22,
-      "moderate_allosteric": 14,
-      "cryptic_ppi": 9
+      "n_unique_genes": 6,
+      "approved_drug": 0,
+      "clinical_probe": 1,
+      "white_space_prime": 2,
+      "moderate_allosteric": 2,
+      "cryptic_ppi": 1
     },
     "height": {
-      "n_unique_genes": 52,
-      "approved_drug": 4,
-      "clinical_probe": 12,
-      "white_space_prime": 19,
-      "moderate_allosteric": 10,
-      "cryptic_ppi": 7
+      "n_unique_genes": 13,
+      "approved_drug": 0,
+      "clinical_probe": 6,
+      "white_space_prime": 3,
+      "moderate_allosteric": 3,
+      "cryptic_ppi": 1
     }
   },
-  "n_exported_3d_structures": 44
+  "n_exported_3d_structures": 28,
+  "excluded_empty_top_pocket": [
+    [
+      "ibd",
+      "SF3B1",
+      "CD",
+      8,
+      575,
+      112
+    ]
+  ]
 }
