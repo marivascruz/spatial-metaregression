@@ -13,6 +13,7 @@
     "affiliation": "Department of Biomedical Data Science, Stanford University",
     "preprint_id": "MEDRXIV/2026/369718",
     "portal_url": "https://marivascruz.github.io/spatial-metaregression/",
+    "technical_pdf_url": "https://marivascruz.github.io/spatial-metaregression/paper/spatial_metaregression_technical_writeup.pdf",
     "repository_url": "https://github.com/marivascruz/spatial-metaregression",
     "package_url": "https://github.com/marivascruz/sbmr"
   },

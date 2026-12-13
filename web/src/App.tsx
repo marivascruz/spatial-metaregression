@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  FileText,
   Filter,
   FlaskConical,
   Layers,
@@ -448,6 +449,15 @@ export default function App() {
 
           <div className="flex items-center gap-2">
             <a
+              href="./paper/spatial_metaregression_technical_writeup.pdf"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-teal-400/45 bg-teal-500/15 px-2.5 py-1.5 text-xs font-bold text-teal-200 hover:bg-teal-500/25 hover:text-white transition"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Technical PDF
+            </a>
+            <a
               href="https://marivascruz.github.io/"
               className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition"
             >
@@ -510,6 +520,15 @@ export default function App() {
             >
               <PlayCircle className="h-4 w-4" />
               Watch 3Blue1Brown Video (6:36)
+            </a>
+            <a
+              href="./paper/spatial_metaregression_technical_writeup.pdf"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/15 px-5 py-2.5 text-sm font-bold text-emerald-200 hover:bg-emerald-500/25 transition"
+            >
+              <FileText className="h-4 w-4" />
+              Technical PDF
             </a>
           </div>
 

@@ -3,6 +3,7 @@
 > Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals (Manuel A. Rivas, Department of Biomedical Data Science, Stanford University)
 
 - Interactive Portal: https://marivascruz.github.io/spatial-metaregression/
+- Technical Writeup (PDF): https://marivascruz.github.io/spatial-metaregression/paper/spatial_metaregression_technical_writeup.pdf
 - GitHub Repository: https://github.com/marivascruz/spatial-metaregression
 - Paper2Agent Metadata (JSON): https://marivascruz.github.io/spatial-metaregression/paper2agent/metadata.json
 - Paper2Agent MCP Server Script: https://raw.githubusercontent.com/marivascruz/spatial-metaregression/main/paper2agent/src/spatial_metaregression_mcp.py

@@ -5,6 +5,9 @@
 **Live Interactive 3D Pocket Atlas & 3Blue1Brown Video Explainer:**
 👉 **[https://marivascruz.github.io/spatial-metaregression/](https://marivascruz.github.io/spatial-metaregression/)**
 
+**Short Technical Writeup (PDF with Figures):**
+📄 **[spatial_metaregression_technical_writeup.pdf](https://marivascruz.github.io/spatial-metaregression/paper/spatial_metaregression_technical_writeup.pdf)** (`manuscript/spatial_metaregression_technical_writeup.tex`)
+
 ---
 
 ## Overview

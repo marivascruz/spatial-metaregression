@@ -1,0 +1,289 @@
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage[margin=0.75in,headheight=18pt,headsep=10pt,footskip=22pt]{geometry}
+\usepackage{mathpazo}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{graphicx}
+\usepackage{placeins}
+\usepackage[font=small,labelfont={bf,sf},labelsep=period,skip=5pt]{caption}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{lastpage}
+\usepackage[colorlinks=true,linkcolor=stanford,citecolor=tealaccent,urlcolor=tealaccent]{hyperref}
+
+\graphicspath{{../web/public/figures/}}
+
+% House Palette
+\definecolor{stanford}{HTML}{8C1515}
+\definecolor{slate}{HTML}{0F172A}
+\definecolor{tealaccent}{HTML}{0F766E}
+\definecolor{softbg}{HTML}{F8FAFC}
+\definecolor{bordergray}{HTML}{CBD5E1}
+\definecolor{muted}{HTML}{475569}
+
+% Typography & Section Formatting
+\titleformat{\section}{\sffamily\bfseries\large\color{slate}}{\color{stanford}\thesection}{0.6em}{}[\vspace{-4pt}\color{bordergray}\titlerule]
+\titleformat{\subsection}{\sffamily\bfseries\normalsize\color{tealaccent}}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{5pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\setlength{\parskip}{3.5pt}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{leftmargin=1.3em,itemsep=1.5pt,topsep=2pt,parsep=0pt}
+
+% Running Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\color{muted}3D Spatial Bayesian Meta-Regression on AlphaFold Structures}
+\fancyhead[R]{\sffamily\footnotesize\color{stanford}\textbf{Technical Note} $\cdot$ Rivas Lab}
+\fancyfoot[L]{\sffamily\footnotesize\color{muted}\url{https://marivascruz.github.io/spatial-metaregression/}}
+\fancyfoot[R]{\sffamily\footnotesize\color{muted}Page \thepage\ of \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{bordergray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+% Compact Macros
+\newcommand{\gene}[1]{\textit{#1}}
+\newcommand{\lbf}{\log_{10}\mathrm{BF}}
+\newcommand{\lbfns}{\log_{10}\mathrm{BF}_{\mathrm{NS}}}
+\newcommand{\lbfsp}{\log_{10}\mathrm{BF}_{\mathrm{3D}}}
+\newcommand{\lbfcond}{\log_{10}\mathrm{BF}_{\mathrm{cond}}}
+\newcommand{\lbfu}{\log_{10}\mathrm{BF}_{\mathrm{uni}}}
+
+% Float tuning to prevent excessive white space
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.78}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+
+\begin{document}
+
+% =========================================================================
+% TITLE & HEADER BLOCK
+% =========================================================================
+\thispagestyle{empty}
+{\color{stanford}\rule{\linewidth}{2.2pt}}\vspace{6pt}
+
+{\sffamily\bfseries\footnotesize\color{stanford}TECHNICAL WRITEUP \quad $\cdot$ \quad RIVAS LAB AT STANFORD \quad $\cdot$ \quad DECEMBER 2026}\\[4pt]
+{\sffamily\bfseries\LARGE\color{slate} Three-Dimensional Spatial Bayesian Meta-Regression on AlphaFold Structures Uncovers Missed Disease Signals}\\[7pt]
+{\sffamily\normalsize\color{slate}\textbf{Manuel A. Rivas}}\\[1.5pt]
+{\sffamily\small\color{muted}Department of Biomedical Data Science, Stanford University School of Medicine $\cdot$ Rivas Lab}\\[3pt]
+{\sffamily\footnotesize\color{muted}%
+\textbf{Interactive 3D Portal:} \href{https://marivascruz.github.io/spatial-metaregression/}{\texttt{marivascruz.github.io/spatial-metaregression}} \quad $\cdot$ \quad
+\textbf{Code:} \href{https://github.com/marivascruz/spatial-metaregression}{\texttt{github.com/marivascruz/spatial-metaregression}}\\[1pt]
+\textbf{Python Package:} \href{https://github.com/marivascruz/sbmr}{\texttt{github.com/marivascruz/sbmr}} (\texttt{sbmr}) \quad $\cdot$ \quad
+\textbf{Preprint:} \texttt{MEDRXIV/2026/369718}}
+
+\vspace{7pt}
+\begin{tcolorbox}[colback=softbg,colframe=stanford,boxrule=0.6pt,leftrule=3pt,arc=2pt,top=6pt,bottom=6pt,left=8pt,right=8pt]
+{\sffamily\bfseries\small\color{stanford}Abstract}\\[2pt]
+\small
+Gene-level rare-variant burden and non-spatial meta-regression tests pool protein-altering alleles uniformly across the linear coding sequence, diluting localized disease signals that concentrate inside three-dimensional (3D) catalytic sites, ion-channel pores, and allosteric cavities. We present \textbf{3D Spatial Bayesian Meta-Regression}, comprising pseudocount-free \texttt{sBBMR} for case--control exomes and exact closed-form random-effects \texttt{sBGMR-RE} for quantitative traits, coupled to a proteome-wide AlphaFold v6 geometric pocket atlas (\textbf{21,686} structures; \textbf{19,282} genes; \textbf{163,171} cavities; \textbf{92,636} prime druggable pockets at $D_k \ge 0.70$). Independently benchmarked on 200 UniProt enzymes (2,375 curated sites), the atlas achieves \textbf{96.5\%} recall within 6\,\AA\ of a detected cavity and \textbf{85.2\%} exact lining recall. Across four large-scale exome studies---Bipolar Disorder (BipEx v2), Epilepsy (Epi25), Inflammatory Bowel Disease (IBD/CD/UC), and Standing Height ($N = 826{,}066$ WES)---full-exome 3D coordinate-permutation null audits across \textbf{70,623} gene scans establish \textbf{0 / 70,623} (\textbf{0.000\%}) conditional 3D false positives at decisive $\lbf > 3.0$ and zero giant-gene inflation. Applying the strict rescue criterion ($\lbfsp > 3.0$ and non-spatial $\lbfns \le 3.0$), 3D pocket modeling rescues \textbf{29} unique trait--gene discoveries missed by flat models (\textbf{13} Standing Height, \textbf{9} Epilepsy, \textbf{6} IBD, \textbf{1} Bipolar Disorder), including \gene{ASH1L} (fragment \texttt{F9}, 100 pocket alleles, $\lbfsp = 8.17$), \gene{PCSK5} ($7.45$, LOVO $8.71$), \gene{CACNA1A} ($4.42$), \gene{CAPN5} ($3.94$), \gene{SCN8A} ($3.68$), \gene{CTSS} ($3.63$), \gene{VPS37C} ($3.51$), \gene{SEL1L} ($3.27$), \gene{MINDY2} ($3.13$), and \gene{WDR81} ($3.06$). Translating these 29 rescued pockets against UniProt, DrugBank, and ChEMBL v34 identifies \textbf{10} clinical/chemical-probe liganded targets and \textbf{8} unliganded white-space prime druggable pockets ($D_k \ge 0.70$), all interactive across \textbf{28} zero-empty-pocket 3D protein views and a zero-dependency Paper2Agent MCP server.
+\end{tcolorbox}
+
+% =========================================================================
+% SECTION 1: OVERVIEW & MOTIVATION
+% =========================================================================
+\section{Overview and Motivation}
+
+Rare protein-altering variants discovered in exome sequencing studies frequently act through spatially focal molecular mechanisms: destabilizing a catalytic triad, gating a transmembrane ion pore, disrupting an endoplasmic-reticulum quality-control cleft, or altering a substrate-recognition cavity. Conventional gene-level collapsing tests and non-spatial Bayesian meta-regression models (\texttt{BBMR}/\texttt{BGMR}) aggregate evidence across all coding positions in a gene. When only one structural pocket harbors pathogenic or protective variation---or when distinct domains carry opposing directions of effect---averaging across hundreds of neutral coding sites attenuates the gene-wide Bayes factor below decisive thresholds ($\lbf > 3.0$), leaving genuine disease genes and immediately actionable small-molecule pockets undiscovered.
+
+To overcome this structural dilution without sacrificing genome-wide calibration, we developed a unified 3D spatial meta-regression framework (\texttt{sBBMR} and \texttt{sBGMR-RE}) anchored on a proteome-wide AlphaFold v6 geometric cavity atlas. Three design principles govern the methodology: (i)~\textbf{geometry-first pocket discovery} directly on AlphaFold v6 heavy-atom coordinates, validated independently against curated UniProt active and binding sites; (ii)~\textbf{exact Bayesian multiplicity control and calibration}, combining pseudocount-free Beta-Binomial likelihoods, closed-form DerSimonian--Laird random-effects variance inflation with residual Winsorization, and uniform Bayesian model averaging across every cavity inside a gene; and (iii)~\textbf{strict 3D-rescue reporting and honest allele statistics}, isolating genes strictly rescued by 3D geometry ($\lbfsp > 3.0$ with non-spatial $\lbfns \le 3.0$), resolving multi-fragment AlphaFold residue offsets (\texttt{-F<k>-}), enforcing zero-empty-pocket 3D visualization, and displaying exact observed and 1D Bayesian posterior odds ratios without Haldane pseudocount fabrication.
+
+% =========================================================================
+% SECTION 2: STATISTICAL & STRUCTURAL FORMULATION
+% =========================================================================
+\section{Statistical and Structural Formulation}
+
+\subsection{Proteome-Wide 13-Axis AlphaFold v6 Pocket Atlas and Fragment Offsets}
+
+Across 21,686 canonical human AlphaFold v6 structures (19,282 unique protein-coding genes; 19,328 UniProt accessions), heavy atoms belonging to residues with $\mathrm{pLDDT} \ge 50$ were voxelized onto a $h = 2.0$\,\AA\ cubic lattice (atomic occupancy radius $r_{\mathrm{occ}} = 2.6$\,\AA). Unoccupied solvent voxels within $r_{\mathrm{shell}} = 4.8$\,\AA\ of heavy-atom occupancy were scanned bidirectionally along all 13 discrete cubic axes (3 axial, 6 face-diagonal, 4 space-diagonal) to compute protein--solvent--protein enclosure $\mathrm{PSP}(\mathbf{v}) \in \{0,\dots,13\}$. Voxels with $\mathrm{PSP} \ge 7$ were clustered into 26-connected cavities ($V_k = 8\,n_{\mathrm{vox}} \ge 64$\,\AA$^3$, equivalent spherical diameter $d_k = (6 V_k / \pi)^{1/3}$), yielding 163,171 cavities with lining sets $\mathcal{L}_k$ ($\le 5.0$\,\AA\ heavy-atom contact). Pocket druggability is scored via a calibrated logistic index:
+\begin{equation}
+D_k = \sigma\!\Big(-4.2 + 0.52\ln(V_k + 1) + 0.36\,\overline{\mathrm{PSP}}_k + 1.45\,f_{\mathrm{apolar},k} + 0.018\,\overline{\mathrm{pLDDT}}_k\Big) \in (0,1),
+\label{eq:druggability}
+\end{equation}
+and continuous residue-level pocket proximity is defined as $\mathrm{prox}(r) = \max_k D_k \exp(-d(r,\mathcal{L}_k)^2 / (2\cdot 4.5^2))$. For long human proteins exceeding AlphaFold's 1,400-residue window, overlapping structural tiles (\texttt{AF-<UniProt>-F<k>}) are mapped to canonical sequence coordinates via the exact offset $\mathrm{aa}_{\mathrm{canon}} = \mathrm{aa}_{\mathrm{local}} + 200(k - 1)$---resolving giant chromatin regulators such as \gene{ASH1L} (\texttt{F9}, offset $+1{,}600$, 100 active pocket mutations) and \gene{KMT2A} (\texttt{F14}, offset $+2{,}600$, 6 active pocket mutations).
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\linewidth]{fig1_atlas_and_validation.png}
+\caption{\textbf{Proteome-wide AlphaFold v6 geometric pocket atlas and independent UniProt benchmark.} (\textbf{a})~Distribution of geometric pocket druggability scores ($D_k$, Eq.~\ref{eq:druggability}) across 163,171 cavities in 21,686 human AlphaFold v6 structures, highlighting 138,163 druggable cavities ($D_k \ge 0.55$) and 92,636 prime druggable pockets ($D_k \ge 0.70$, 56.8\%; median $D_k = 0.728$, median $V_k = 144$\,\AA$^3$, median $\mathrm{pLDDT} = 87.2$). (\textbf{b})~Joint distribution of cavity volume $\log_{10}(V_k)$, equivalent linear diameter $d_k = (6V_k/\pi)^{1/3}$, and druggability $D_k$. (\textbf{c})~Independent validation across 200 curated UniProt enzymes (2,375 active/binding-site residues): 96.5\% recall within 6\,\AA\ of a detected cavity, 88.6\% within 6\,\AA\ of the top-3 cavities, 85.2\% exact pocket-lining recall, residue-level $\mathrm{AUROC} = 0.768$, and $1.77\times$ druggable-pocket enrichment over folded background.}
+\label{fig:atlas}
+\end{figure}
+
+\subsection{Pseudocount-Free 3D Spatial Beta-Binomial Meta-Regression (\texttt{sBBMR})}
+
+All cohorts underwent strict protein-altering coding curation (excluding synonymous variants, intronic splice-region calls, and \gene{IGLL5}) and within-gene UK Biobank LD pruning ($|r| \le 0.05$) at primary $\mathrm{AF} \le 10^{-3}$ and ultra-rare $\mathrm{AF} \le 10^{-4}$. Non-spatial variant covariates use the log-hazard representation $x_{\mathrm{LoF},i} = \mathbf{1}_{\mathrm{pLoF}}$, $x_{\mathrm{AM},i} = -\ln(1 - \mathrm{clip}(\mathrm{AM}_i, 0.01, 0.99))$, and $x_{\mathrm{con},i} = -\ln(1 - \mathrm{clip}(\mathrm{prob}_{0,i}, 0.01, 0.99))$. For binary case--control exomes, conditional on total minor allele count $m_i = y_i + c_i$ and coverage-stratum empirical-Bayes log-odds offset $\eta_{0,s(i)}$ ($\kappa = 25$), the likelihood is pseudocount-free Beta-Binomial:
+\begin{equation}
+y_i \mid m_i, p_i \sim \mathrm{BetaBinomial}\!\big(m_i,\;\phi_g p_i,\;\phi_g(1 - p_i)\big), \qquad \mathrm{logit}(p_i) = \eta_{0,s(i)} + \alpha_g + \mathbf{x}_i^\top\boldsymbol{\beta}_g + \gamma_k\,\psi_{i,k},
+\label{eq:sbbmr}
+\end{equation}
+which reduces identically to an exact Bernoulli likelihood for every singleton ($m_i = 1$) while protecting multi-carrier sites via cohort and gene concentration $\phi_g$. Across $K_g$ candidate pockets (geometric cavities with $\sigma = 6$\,\AA\ conformal distance to $\mathcal{L}_k$ plus structured FPS anchors with $\sigma = 9$\,\AA), $\psi_{i,k}^{\mathrm{3D}} = \exp(-d_{i,k}^2 / 2\sigma^2)$ defines two spatial channels: severity-weighted $\psi_{i,k}^{\mathrm{sev}} = \psi_{i,k}^{\mathrm{3D}} x_{\mathrm{AM},i}$ and raw geometric $\psi_{i,k}^{\mathrm{raw}} = \psi_{i,k}^{\mathrm{3D}}$. Exact Newton--Raphson MAP estimation with analytical Hessian $\mathbf{H}_M$ yields Laplace marginal log-evidences averaged over prior scale grid $\tau \in \{0.25, 0.50, 1.00\}$, with uniform Bayesian model averaging providing exact within-gene multiplicity control over all $K_g$ pockets:
+\begin{equation}
+\mathrm{BF}_{\mathrm{pocket}} = \frac{1}{K_g}\sum_{k=1}^{K_g}\frac{Z_k}{Z_0}, \qquad \mathrm{BF}_{\mathrm{cond}} = \frac{1}{K_g}\sum_{k=1}^{K_g}\frac{Z_{M_7 + k}}{Z_{M_7}},
+\label{eq:bma}
+\end{equation}
+where $M_7$ is the full non-spatial model ($\alpha_g, \beta_{\mathrm{LoF}}, \beta_{\mathrm{AM}}, \beta_{\mathrm{con}}$). Global pocket-severity selectivity ($\psi_i^{\mathrm{glob}} = \mathrm{prox}(r_i)\,x_{\mathrm{AM},i}$) and a low-rank 3D RBF Gaussian process ($\mathbf{K}_{ij} = \exp(-\|\mathbf{r}_i - \mathbf{r}_j\|^2 / 200)$, top $R \le 8$ eigenvectors) capture multi-pocket and diffuse 3D patches, combined with non-spatial axes into $\lbfu$ and $\lbfsp = \max_c \lbf_c$. Multi-allele convergence is audited via leave-one-variant-out evidence ($\lbf_{\mathrm{LOVO}}$) after removing the single top-scoring variant inside winning cavity $k^*$.
+
+\subsection{Exact Closed-Form Random-Effects 3D Gaussian Meta-Regression (\texttt{sBGMR-RE})}
+
+In highly polygenic quantitative traits (Standing Height, $N = 826{,}066$), genuine non-spatial variant heterogeneity $\tau_{\mathrm{var},g}^2 > 0$ distributed randomly across 3D coordinates can inflate fixed-effects spatial Bayes factors under coordinate permutation. \texttt{sBGMR-RE} eliminates this hazard analytically by estimating closed-form DerSimonian--Laird residual heterogeneity from genomic-control-calibrated ($v_i = \hat{\lambda}\,\mathrm{SE}_i^2$, $w_i = v_i^{-1}$) non-spatial $M_7$ residuals $r_i = \hat{\beta}_i - \hat{\mu}_{M_7,i}$:
+\begin{equation}
+Q_g = \sum_{i=1}^{n_g} w_i r_i^2, \qquad \hat{\tau}_{\mathrm{var},g}^2 = \max\!\left(0,\;\frac{Q_g - (n_g - p_g)}{\sum_i w_i - (\sum_i w_i^2)/(\sum_i w_i)}\right), \qquad w_{i,\mathrm{RE}} = \big(v_i + \hat{\tau}_{\mathrm{var},g}^2\big)^{-1},
+\label{eq:dl}
+\end{equation}
+followed by mild standardized residual Winsorization ($|z_{\mathrm{RE},i}| \le 3.5$). Under Gaussian prior $\boldsymbol{\theta} \sim \mathcal{N}(\mathbf{0}, \mathbf{\Sigma}_0)$ and $\mathbf{W}_{\mathrm{RE}} = \mathrm{diag}(w_{i,\mathrm{RE}})$, the marginal log-Bayes factor admits an exact closed form with zero iterative optimization:
+\begin{equation}
+\ln\mathrm{BF}_k = \frac{1}{2}\Big[\mathbf{b}_k^\top \mathbf{H}_k^{-1}\mathbf{b}_k - \ln\big|\mathbf{I} + \mathbf{\Sigma}_0\mathbf{X}_k^\top\mathbf{W}_{\mathrm{RE}}\mathbf{X}_k\big|\Big], \quad \mathbf{b}_k = \mathbf{X}_k^\top\mathbf{W}_{\mathrm{RE}}(\tilde{\boldsymbol{\beta}} - \mu_0), \quad \mathbf{H}_k = \mathbf{\Sigma}_0^{-1} + \mathbf{X}_k^\top\mathbf{W}_{\mathrm{RE}}\mathbf{X}_k.
+\label{eq:sbgmr}
+\end{equation}
+
+\subsection{Exact Observed and 1D Bayesian Posterior Allele Odds Ratios}
+
+For interactive 3D variant interpretation in case--control cohorts, exact observed odds ratios $\mathrm{OR}_{\mathrm{obs}} = \frac{y/(\mathrm{AN}_{\mathrm{case}}-y)}{c/(\mathrm{AN}_{\mathrm{ctrl}}-c)}$ are reported whenever both $y \ge 1$ and $c \ge 1$. For zero-cell alleles ($y=0$ or $c=0$), no Haldane pseudocount OR is fabricated; instead, exact carrier counts (\texttt{Case-only (y:0)} or \texttt{Ctrl-only (0:c)}) are paired with the exact 1D Bayesian posterior mean $\mathrm{OR}_{\mathrm{Bayes}} = \exp(\mathbb{E}[\beta \mid y,c])$ under binomial likelihood $y\eta - m\ln(1+e^\eta)$ ($\eta = \ln(\mathrm{AN}_{\mathrm{case}}/\mathrm{AN}_{\mathrm{ctrl}}) + \beta$) and symmetric prior $\beta \sim \mathcal{N}(0, 1^2)$. Variants follow an honest three-way directional classification: \textbf{risk} ($\mathrm{AF}_{\mathrm{case}} > \mathrm{AF}_{\mathrm{ctrl}}$, $\mathrm{OR} > 1$, and $P(\beta>0) \ge 0.70$ or $\mathrm{OR} \ge 1.15$), \textbf{protective} ($\mathrm{AF}_{\mathrm{case}} < \mathrm{AF}_{\mathrm{ctrl}}$, $P(\beta<0) \ge 0.80$, and $\mathrm{OR}_{\mathrm{Bayes}} \le 0.75$), and \textbf{neutral} otherwise.
+
+% =========================================================================
+% SECTION 3: CALIBRATION & PERMUTATION NULL AUDITS
+% =========================================================================
+\section{Calibration and Full-Exome 3D Coordinate-Permutation Null Audits}
+
+We verified proteome-wide calibration by randomly permuting residue coordinates among folded coding variants within each protein across all four cohorts (70,623 gene scans total), holding all genotypes, phenotypes, coverage strata, and AlphaMissense scores invariant. Across all gene-length bins---including 1,099 giant genes in Standing Height and 291 in BipEx v2---median conditional 3D Bayes factors remain strictly negative ($-0.023$ to $-0.319$) with zero giant-gene false positives above 3.0 (Table~\ref{tab:null}, Fig.~\ref{fig:calib}). Crucially, conditional 3D spatial false-positive rates at $\lbfcond > 3.0$ equal \textbf{0 / 70,623 (0.000\%)} across every single cohort: 0/17,869 in Bipolar Disorder, 0/16,933 in Epilepsy (Epi25 EPI), 0/16,909 in IBD, and 0/18,912 in Standing Height (\texttt{sBGMR-RE}, $\max\lbfcond = 2.76$).
+
+\begin{table}[t!]
+\centering
+\caption{\textbf{Full-exome 3D coordinate-permutation null calibration and strict 3D-rescue summary across all four cohorts.} Conditional 3D spatial false positives ($\lbfcond > 3.0$) are strictly zero across all 70,623 permuted genes. Rescued discoveries satisfy strict $\lbfsp > 3.0$ and non-spatial $\lbfns \le 3.0$.}
+\label{tab:null}
+\footnotesize
+\setlength{\tabcolsep}{4.8pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Cohort (Model)} & \textbf{Perm.\ Genes} & \textbf{Null Med.} & \textbf{Null P99} & \textbf{Cond.\ FP ($>3$)} & \textbf{Cond.\ FPR} & \textbf{3D-Rescued ($>3$)} & \textbf{3D Views} \\
+\midrule
+Bipolar Disorder (BipEx v2, \texttt{sBBMR}) & 17,869 & $-0.043$ & $+0.413$ & 0 & 0.0000\% & 1 & 1 \\
+Epilepsy (Epi25, \texttt{sBBMR}) & 16,933 & $-0.023$ & $+0.209$ & 0 & 0.0000\% & 9 & 9 \\
+IBD / CD / UC (\texttt{sBBMR}) & 16,909 & $-0.055$ & $+0.390$ & 0 & 0.0000\% & 6 & 5 \\
+Standing Height ($826\text{K}$, \texttt{sBGMR-RE}) & 18,912 & $-0.319$ & $+0.643$ & 0 & 0.0000\% & 13 & 13 \\
+\midrule
+\textbf{Total / Aggregate} & \textbf{70,623} & \textbf{---} & \textbf{---} & \textbf{0} & \textbf{0.0000\%} & \textbf{29} & \textbf{28} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\linewidth]{fig2_calibration_and_perm_null.png}
+\caption{\textbf{Length-invariant calibration, full-exome 3D permutation nulls, and multi-allele LOVO convergence.} (\textbf{a})~Conditional 3D $\lbfcond$ median (solid) and 95th percentile (dashed) across LD-pruned coding variant count bins ($n_g$, log scale) showing flat, length-invariant calibration and zero giant-gene false positives above $\lbf = 3.0$. (\textbf{b})~Observed versus 3D coordinate-permuted tail Q-Q curves across Bipolar Disorder and Standing Height (\texttt{sBGMR-RE}), confirming 0/70,623 conditional 3D false positives at $> 3.0$ across all four cohorts. (\textbf{c})~Leave-one-variant-out ($\lbf_{\mathrm{LOVO}}$) versus top-pocket $\lbf$ across all 29 strictly 3D-rescued genes, showing strong multi-allele convergence ($\lbf_{\mathrm{LOVO}} \ge 1.5$) for \gene{PCSK5} ($+8.71$), \gene{ASH1L} ($+5.49$), \gene{KMT2A} ($+4.29$), \gene{LOX} ($+3.68$), \gene{GLIS2} ($+3.63$), \gene{DOT1L} ($+3.04$), \gene{UHRF1} ($+3.00$), \gene{CACNA1A} ($+2.59$), \gene{SEL1L} ($+2.40$), \gene{MINDY2} ($+2.30$), and \gene{CTSS} ($+1.95$).}
+\label{fig:calib}
+\end{figure}
+
+% =========================================================================
+% SECTION 4: EMPIRICAL RESULTS & BIOLOGICAL FINDINGS
+% =========================================================================
+\section{Empirical Results, Biological Findings, and Binder Opportunity Atlas}
+
+Enforcing the strict 3D-rescue rule ($\lbfsp > 3.0$ and non-spatial $\lbfns \le 3.0$) isolates \textbf{29} unique trait--gene discoveries completely missed by non-spatial gene-level meta-regression across the four cohorts (Table~\ref{tab:rescued}). Every rescued gene with a folded AlphaFold pocket overlapping active rare alleles (\textbf{28 / 29}; only \gene{SF3B1} lacks a non-empty spotlight overlay) is exported as a zero-empty-pocket 3D structure.
+
+\begin{table}[t!]
+\centering
+\caption{\textbf{Flagship strictly 3D-rescued discoveries ($\lbfsp > 3.0$, non-spatial $\lbfns \le 3.0$) across all four cohorts.} All Bayes factors, pocket druggability scores ($D_k$), volumes ($V_k$), and leave-one-variant-out (LOVO) scores match \texttt{spatial\_portal\_data.json} verbatim.}
+\label{tab:rescued}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}llrrrrrrl@{}}
+\toprule
+\textbf{Trait (Group)} & \textbf{Gene} & $\lbfns$ & $\lbfsp$ & \textbf{Top Pkt} & \textbf{LOVO} & $D_k$ & \textbf{Span (aa)} & \textbf{Pocket / Tractability Class} \\
+\midrule
+Height & \gene{ASH1L} (\texttt{F9}) & $+1.41$ & \textbf{8.17} & 8.02 & $+5.49$ & 0.56 & 224--1222 & SET H3K36me2 ($5{,}488$\,\AA$^3$) $\cdot$ Probe (57) \\
+Height & \gene{PCSK5} & $-0.18$ & \textbf{7.45} & 9.12 & $+8.71$ & 0.75 & 33--596 & Subtilisin triad ($2{,}056$\,\AA$^3$) $\cdot$ Probe (12) \\
+Height & \gene{LOX} & $+0.96$ & \textbf{4.34} & 5.77 & $+3.68$ & 0.66 & 292--359 & Cu$^{2+}$ catalytic site $\cdot$ Clinical/Probe \\
+Height & \gene{KMT2A} (\texttt{F14}) & $+2.36$ & \textbf{4.28} & 6.15 & $+4.29$ & 0.69 & 1220--1326 & H3K4me SET cleft $\cdot$ Clinical/Probe \\
+Height & \gene{UHRF1} & $+1.91$ & \textbf{4.11} & 5.65 & $+3.00$ & 0.88 & 401--553 & DNA-binding SRA ($728$\,\AA$^3$) $\cdot$ White-Space \\
+Height & \gene{DOT1L} & $+0.72$ & \textbf{3.93} & 4.20 & $+3.04$ & 0.83 & 161--238 & SAM H3K79 pocket $\cdot$ Pinometostat \\
+Height & \gene{NOG} & $+0.71$ & \textbf{3.43} & 5.24 & $+2.06$ & 0.59 & 55--172 & BMP-antagonist cleft $\cdot$ Moderate/Allosteric \\
+\midrule
+Epilepsy (EPI) & \gene{CACNA1A} & $+2.81$ & \textbf{4.42} & 2.83 & $+2.59$ & 0.50 & 119--1930 & Ca$^{2+}$ selectivity pore ($25{,}424$\,\AA$^3$) $\cdot$ Probe \\
+Epilepsy (EPI) & \gene{CAPN5} & $-0.27$ & \textbf{3.94} & 5.35 & $+0.44$ & 0.66 & 26--139 & Calpain Cys81 cleft $\cdot$ Moderate/Allosteric \\
+Epilepsy (EPI) & \gene{SCN8A} & $+2.48$ & \textbf{3.68} & 2.18 & $+1.92$ & 0.53 & 8--1885 & Na$^+$ selectivity pore ($16{,}216$\,\AA$^3$) $\cdot$ Probe \\
+Epilepsy (EPI) & \gene{MIB2} & $+1.85$ & \textbf{3.46} & 5.32 & $-0.15$ & 0.50 & 331--384 & E3 ligase ankyrin cleft $\cdot$ Cryptic/PPI \\
+Epilepsy (EPI) & \gene{MINDY2} & $+1.54$ & \textbf{3.13} & 3.02 & $+2.30$ & 0.88 & 241--488 & K48-DUB Cys266/His448 ($472$\,\AA$^3$) $\cdot$ White-Space \\
+\midrule
+IBD (UC) & \gene{VPS37C} & $+0.80$ & \textbf{3.51} & 4.57 & $-0.02$ & 0.00 & 75--80 & ESCRT-I hotspot $\cdot$ Cryptic/PPI \\
+IBD (CD) & \gene{SEL1L} & $+0.01$ & \textbf{3.27} & 4.77 & $+2.40$ & 0.70 & 591--618 & Paneth-cell ERAD pocket $\cdot$ Moderate/Allosteric \\
+IBD (UC) & \gene{WDR81} & $-0.76$ & \textbf{3.06} & 4.65 & $+1.82$ & 0.80 & 368--493 & Autophagy BEACH cavity $\cdot$ White-Space \\
+IBD (IBD) & \gene{ADORA1} & $-0.57$ & \textbf{3.02} & 1.83 & $-0.18$ & 0.89 & 230--291 & A$_1$ GPCR cavity $\cdot$ Clinical/Probe \\
+\midrule
+Bipolar (meta) & \gene{CTSS} & $+0.07$ & \textbf{3.63} & 3.56 & $+1.95$ & 0.24 & 107--244 & Cathepsin S Cys139 site $\cdot$ Clinical/Probe \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bipolar Disorder, Epilepsy, and Inflammatory Bowel Disease (\texttt{sBBMR})}
+
+In \textbf{Bipolar Disorder} (BipEx v2: 64,435 cases / 168,101 controls), strict 3D rescue uncovers \textbf{1} gene missed by non-spatial analysis: \gene{CTSS} (Cathepsin S, $\lbfns = +0.07 \to \lbfsp = 3.63$, $\lbf_{\mathrm{LOVO}} = +1.95$; Fig.~\ref{fig:bip_epi}a,c), driven by three spatially clustered protective control-only missense alleles lining the catalytic Cys139 cleft---\texttt{R113Q} (0:23, Post.\ OR $0.18\times$), \texttt{S109L} (0:17, Post.\ OR $0.18\times$), and \texttt{N110K} (0:5, Post.\ OR $0.39\times$).
+
+In \textbf{Epilepsy} (Epi25: \texttt{EPI}, \texttt{DEE}, \texttt{GGE}, \texttt{NAFE}), \texttt{sBBMR} rescues \textbf{9} unique genes (\gene{CACNA1A}, \gene{CAPN5}, \gene{SCN8A}, \gene{MIB2}, \gene{ZNF618}, \gene{ZNF700}, \gene{MINDY2}, \gene{ZBTB4}, and \gene{ANKRD1}; Fig.~\ref{fig:bip_epi}b--e and Fig.~\ref{fig:epi_ibd}a,c,d). Canonical channelopathies \gene{CACNA1A} ($\lbfns = +2.81 \to \lbfsp = 4.42$, LOVO $+2.59$; 48 pocket alleles around the Ca$^{2+}$ selectivity pore including \texttt{V1506L}, exact OR $4.8\times$ [3:1], and \texttt{I341V}, Case-only 2:0, Post.\ OR $2.3\times$) and \gene{SCN8A} ($+2.48 \to 3.68$, LOVO $+1.92$; 32 pocket alleles including \texttt{V1515I}, OR $2.7\times$ [15:9]) are cleanly rescued alongside protective calpain cleft \gene{CAPN5} ($-0.27 \to 3.94$; \texttt{F32S} 0:87, Post.\ OR $0.050\times$; \texttt{D29A} 0:7, Post.\ OR $0.29\times$; \texttt{A34T} 1:7, OR $0.23\times$ lining catalytic Cys81) and white-space K48-linked deubiquitinase \gene{MINDY2} ($+1.54 \to 3.13$, LOVO $+2.30$, $D_k = 0.88$, $V_k = 472$\,\AA$^3$ surrounding Cys266/His448).
+
+In \textbf{Inflammatory Bowel Disease} (\texttt{IBD}, \texttt{CD}, \texttt{UC}), 3D spatial modeling rescues \textbf{6} unique genes (\gene{VPS37C}, \gene{MUC6}, \gene{SEL1L}, \gene{SF3B1}, \gene{WDR81}, and \gene{ADORA1}; 7 trait-group rows because \gene{SF3B1} exceeds 3.0 in both CD and combined IBD; Fig.~\ref{fig:epi_ibd}b,e,f). Paneth-cell ER-associated degradation adaptor \gene{SEL1L} jumps from $\lbfns = +0.01$ to $\lbfsp = 3.27$ (LOVO $+2.40$, $D_k = 0.70$), anchored by \texttt{D598H} (exact OR $20.2\times$ [3:2]) and case-only alleles \texttt{S591R}/\texttt{W618C} (1:0, Post.\ OR $1.8\times$). Autophagy scaffold \gene{WDR81} ($-0.76 \to 3.06$, LOVO $+1.82$, white-space prime pocket $D_k = 0.80$) concentrates \texttt{P493L} (OR $6.3\times$ [8:18]) and \texttt{R372Q} (3:0, Post.\ OR $4.6\times$), while ESCRT-I subunit \gene{VPS37C} ($+0.80 \to 3.51$; \texttt{V78M} OR $2.3\times$ [35:223], \texttt{R75W} OR $8.8\times$ [3:5]) and adenosine receptor \gene{ADORA1} ($-0.57 \to 3.02$, $D_k = 0.89$; \texttt{S235L} OR $7.0\times$ [6:5]) highlight focal mucosal-immune pockets.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.98\linewidth]{fig3_bipolar_spatial_discoveries.png}
+\caption{\textbf{Bipolar Disorder and Epilepsy strict 3D-only rescues ($\lbfsp > 3.0$, $\lbfns \le 3.0$).} (\textbf{a})~BipEx v2 scatter comparing non-spatial $\lbfns$ against best 3D $\lbfsp$, isolating \gene{CTSS} in the strict 3D-rescue zone. (\textbf{b})~Ranked best 3D $\lbfsp$ across all 10 Bipolar and Epilepsy 3D-only rescued genes. (\textbf{c}--\textbf{e})~Zero-empty-pocket 3D AlphaFold views for \gene{CTSS} (3 protective alleles lining Cys139), \gene{CACNA1A} (48 active alleles around the Ca$^{2+}$ selectivity pore), and white-space K48-deubiquitinase \gene{MINDY2} ($D_k = 0.88$, $472$\,\AA$^3$, 5 active alleles adjacent to Cys266/His448), annotated with exact observed and 1D Bayesian posterior odds ratios.}
+\label{fig:bip_epi}
+\end{figure}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.98\linewidth]{fig4_epilepsy_and_ibd_spatial.png}
+\caption{\textbf{Epilepsy (Epi25) and Inflammatory Bowel Disease strict 3D-only rescues.} (\textbf{a})~Epilepsy 3D versus non-spatial $\lbf$ highlighting all 9 strictly 3D-rescued genes (\gene{CACNA1A}, \gene{CAPN5}, \gene{SCN8A}, \gene{MIB2}, \gene{ZNF618}, \gene{ZNF700}, \gene{MINDY2}, \gene{ZBTB4}, \gene{ANKRD1}). (\textbf{b})~IBD/CD/UC 3D versus non-spatial $\lbf$ isolating all 6 strictly 3D-rescued genes (\gene{VPS37C}, \gene{MUC6}, \gene{SEL1L}, \gene{SF3B1}, \gene{WDR81}, \gene{ADORA1}). (\textbf{c}--\textbf{f})~Zero-empty-pocket 3D AlphaFold spotlight pockets for \gene{CAPN5} (protective alleles \texttt{F32S} 0:87, \texttt{D29A} 0:7 at Cys81), \gene{SCN8A} (32 alleles at the Na$^+$ pore), \gene{SEL1L} (Paneth-cell ERAD pocket, \texttt{D598H} OR $20.2\times$), and white-space \gene{WDR81} ($D_k = 0.80$, \texttt{P493L} OR $6.3\times$, \texttt{R372Q} 3:0 Post.\ OR $4.6\times$).}
+\label{fig:epi_ibd}
+\end{figure}
+
+\subsection{Standing Height (\texttt{sBGMR-RE}) and Multi-Fragment AlphaFold Resolution}
+
+In Standing Height ($N = 826{,}066$ WES; 11.92M coding variants), \texttt{sBGMR-RE} rescues \textbf{13} strictly 3D-only genes (\gene{ASH1L}, \gene{PCSK5}, \gene{LOX}, \gene{KMT2A}, \gene{ZNF462}, \gene{UHRF1}, \gene{DOT1L}, \gene{ZBTB7C}, \gene{NOG}, \gene{USP14}, \gene{GLIS2}, \gene{RBM4}, and \gene{KCTD20}; Fig.~\ref{fig:height}). Applying the AlphaFold \texttt{-F<k>-} coordinate offset recovers the full 100-allele SET-domain cavity of \gene{ASH1L} (\texttt{AF-Q9NR48-F9-model\_v6}, $\lbfns = +1.41 \to \lbfsp = 8.17$, LOVO $+5.49$; \texttt{R2281Q} $-0.77$\,SD [$-5.0$\,cm], \texttt{N2222S} $-0.63$\,SD) and the H3K4 methyltransferase cleft of \gene{KMT2A} (\texttt{F14}, $+2.36 \to 4.28$, LOVO $+4.29$; \texttt{I3926T} $-1.99$\,SD). Proprotein convertase \gene{PCSK5} jumps from complete flat-model neutrality ($\lbfns = -0.18$) to $\lbfsp = 7.45$ ($\lbf_{\mathrm{LOVO}} = +8.71$, 68 pocket alleles including \texttt{R297T} $-2.25$\,SD [$-14.6$\,cm] and \texttt{T280A} $-2.11$\,SD), while chromatin-methylation reader \gene{UHRF1} ($+1.91 \to 4.11$, $D_k = 0.88$, $728$\,\AA$^3$) focuses 10 large-effect alleles (\texttt{T492S} $-2.01$\,SD, \texttt{A493V} $-1.39$\,SD) directly onto its DNA-binding loop (aa~463--469).
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.98\linewidth]{fig5_standing_height_sbgmr.png}
+\caption{\textbf{Standing Height ($N = 826{,}066$ WES) strict 3D-only rescues under \texttt{sBGMR-RE}.} (\textbf{a})~Best 3D spatial $\lbfsp$ versus non-spatial Gaussian $\lbfns$, isolating all 13 strict 3D-only rescues. (\textbf{b})~Top 10 Standing Height 3D rescues contrasting flat evidence ($\le 3.0$, gray) against 3D spatial gain (teal) and multi-allele LOVO support. (\textbf{c}--\textbf{e})~Zero-empty-pocket 3D spotlights for \gene{ASH1L} (AlphaFold fragment \texttt{F9}, 100 active pocket mutations, $5{,}488$\,\AA$^3$), \gene{PCSK5} (subtilisin cavity, $D_k = 0.75$, 68 active mutations, LOVO $+8.71$), and white-space prime pocket \gene{UHRF1} ($D_k = 0.88$, $728$\,\AA$^3$, 10 alleles directly flanking DNA-binding residues 463--469).}
+\label{fig:height}
+\end{figure}
+
+\clearpage
+\subsection{Cross-Trait Small-Molecule Binder Opportunity Atlas}
+
+Annotating all 29 strictly 3D-rescued pockets against UniProt, DrugBank, and ChEMBL v34 ($\mathrm{pChEMBL} \ge 6$) stratifies translational tractability into four tiers (Fig.~\ref{fig:binder}): \textbf{10} clinical or chemical-probe liganded targets (6 Height: \gene{ASH1L}, \gene{PCSK5}, \gene{LOX}, \gene{KMT2A}, \gene{DOT1L} [pinometostat], \gene{USP14}; 2 Epilepsy: \gene{CACNA1A}, \gene{SCN8A}; 1 IBD: \gene{ADORA1}; 1 Bipolar: \gene{CTSS}), \textbf{8} unliganded white-space prime druggable pockets ($D_k \ge 0.70$: \gene{UHRF1}, \gene{RBM4}, \gene{KCTD20} in Height; \gene{MINDY2}, \gene{ZNF618}, \gene{ANKRD1} in Epilepsy; \gene{WDR81}, \gene{SF3B1} in IBD), \textbf{6} unliganded moderate/allosteric pockets (including \gene{SEL1L} and \gene{CAPN5}), and \textbf{5} cryptic/PPI targets.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.98\linewidth]{fig6_binder_opportunity_atlas.png}
+\caption{\textbf{Cross-trait small-molecule binder opportunity atlas across all 29 strictly 3D-rescued pockets.} (\textbf{a})~Top pocket druggability ($D_k$) versus best 3D spatial $\lbfsp$, highlighting clinical/probe targets (amber triangles) and unliganded white-space prime druggable cavities ($D_k \ge 0.70$, teal circles). (\textbf{b})~Tractability tier breakdown across Bipolar ($n=1$), IBD ($n=6$), Epilepsy ($n=9$), and Standing Height ($n=13$). (\textbf{c})~Prioritized translational summary table linking human genetic 3D pockets directly to catalytic/binding annotations and ChEMBL v34 chemical matter.}
+\label{fig:binder}
+\end{figure}
+
+% =========================================================================
+% SECTION 5: PORTAL, SOFTWARE & PAPER2AGENT MCP ACCESS
+% =========================================================================
+\section{Interactive 3D Portal, Open-Source Software, and Paper2Agent MCP Access}
+
+\begin{tcolorbox}[colback=softbg,colframe=tealaccent,boxrule=0.6pt,leftrule=3pt,arc=2pt,top=5pt,bottom=5pt,left=8pt,right=8pt]
+\small
+\begin{itemize}
+\item \textbf{Interactive 3D Web Portal:} \url{https://marivascruz.github.io/spatial-metaregression/} --- Interactive WebGL/3D pocket viewer covering all \textbf{28} zero-empty-pocket 3D-rescued structures (including AlphaFold \texttt{F9}/\texttt{F14} fragment views), searchable 29-gene discovery catalog, exact observed/Bayesian allele OR cards, and narrated 3Blue1Brown-style explainer video.
+\item \textbf{Open-Source Python Package (\texttt{sbmr}):} \url{https://github.com/marivascruz/sbmr} (MIT License) and study pipeline repository \url{https://github.com/marivascruz/spatial-metaregression} implementing the Numba-accelerated 13-axis AlphaFold pocket detector, \texttt{sBBMR}, and exact closed-form \texttt{sBGMR-RE}.
+\item \textbf{Paper2Agent Zero-Dependency MCP Server:} \texttt{paper2agent/src/spatial\_metaregression\_mcp.py} (JSON-RPC 2.0 over stdio; 7 tools: \texttt{get\_atlas\_and\_cohort\_summary}, \texttt{search\_spatial\_discoveries}, \texttt{list\_available\_3d\_structures}, \texttt{inspect\_3d\_protein\_structure}, \texttt{list\_druggable\_whitespace\_pockets}, \texttt{convert\_pocket\_volume\_diameter}, \texttt{compute\_sbgmr\_re\_demo}; 4 resources; 3 prompts), registered in the unified Rivas Lab Paper2Agent Hub (\url{https://marivascruz.github.io/#paper2agent}).
+\end{itemize}
+\end{tcolorbox}
+
+\footnotesize\color{muted}
+\textbf{Ethics, Data Availability, and AI Transparency:} All analyses used exclusively publicly available, de-identified summary-level exome association statistics (BipEx v2, Epi25, IBD/CD/UC, Standing Height WES) and open-access structural/chemical databases (AlphaFold v6, AlphaMissense, UniProt, DrugBank, ChEMBL v34). Pre-trained deep-learning models (AlphaFold v6, AlphaMissense) were used strictly as fixed deterministic annotations without retraining; an agentic coding assistant assisted software engineering, pipeline execution, visualization, and \LaTeX\ drafting under full direction and scientific verification by the author (M.A.R.). All statistics were computed deterministically from public data; the author declares no competing interests.
+
+\end{document}
